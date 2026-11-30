@@ -6,6 +6,16 @@ App pessoal de finanças, em português, que funciona como site e pode ser insta
 - Todo lançamento com **origem e destino**: de qual conta ou cartão saiu e para quem foi; de quem veio e em qual conta entrou
 - **Gastos fixos** cadastrados uma vez, com aviso do que vence e do que atrasou, e previsão de como o mês fecha
 - Orçamento por categoria, gráfico dos últimos 6 meses e o **Caminho do dinheiro** do mês
+- **Compras parceladas**: lance o valor total e escolha em quantas vezes; cada parcela vai para o seu mês e o limite do cartão mostra o que já está comprometido
+- **Avisos de vencimento** no Início (fixos, pendentes e faturas), com antecedência ajustável, e opção de colocar os fixos na agenda do celular com alarme na véspera
+- **Metas de economia** (ex.: reserva de emergência), com quanto guardar por mês para chegar no prazo; cada "Guardar" vira uma transferência com origem e destino
+- **Importar extrato ou fatura** em OFX ou CSV (Nubank, Itaú, Inter, BB e outros), com categoria sugerida, aviso de duplicados e revisão antes de entrar
+- **Exportar** relatório completo (para imprimir ou salvar em PDF) e planilha CSV (Excel/Google Planilhas)
+- **Lançar em segundos**: botão "+ Lançar" com quatro jeitos: digitar, falar, foto do comprovante (a IA lê) ou colar o aviso do banco/Pix. No Android, dá para compartilhar o print ou a notificação direto para o app
+- **Conferir saldo com o banco**: digita o saldo (ou a fatura) que o banco mostra; se não bater, o app ajuda a achar o que faltou ou ajusta a diferença
+- **Sua semana**: quanto gastou em 7 dias, quanto ainda pode gastar até o fim do mês (por dia) e um resumo curto da IA
+- **Começo guiado**: bancos, cartões e fixos em 3 passos
+- **Privacidade**: esconder valores com um toque e desbloqueio por digital ou rosto no site instalado
 - **Assistente com IA (Claude)**: escreva "gastei 42,90 no almoço no cartão" e o lançamento vem pronto para você conferir
 
 ## Como está organizado
