@@ -51,7 +51,7 @@ function alerts(){
 }
 function whenTxt(due){const n=daysTo(due);return n<0?(n===-1?'venceu ontem':`venceu há ${-n} dias`):n===0?'vence hoje':n===1?'vence amanhã':`vence em ${n} dias`}
 function monthTx(m){return S.tx.filter(t=>ym(t.date)===m)}
-function summary(m){const tx=monthTx(m);let inc=0,exp=0;for(const t of tx){if(t.type==='receita')inc+=t.amount;if(t.type==='despesa')exp+=t.amount}return{inc,exp,res:inc-exp,tx}}
+function summary(m){const tx=monthTx(m).filter(t=>!t.adj);let inc=0,exp=0;for(const t of tx){if(t.type==='receita')inc+=t.amount;if(t.type==='despesa')exp+=t.amount}return{inc,exp,res:inc-exp,tx}}
 function recStatus(r,m){if(r.start&&m<r.start)return null;const t=S.tx.find(t=>t.rec===r.id&&ym(t.date)===m);const day=Math.min(r.day,dim(m));const due=`${m}-${pad(day)}`;if(t)return{st:'pago',t,due};if(due<TODAY)return{st:'atrasado',due};return{st:'pendente',due}}
 function route(t){
   if(t.type==='despesa')return `${acctName(t.from)} → ${t.payee||cat(t.cat)?.name||'despesa'}`;
@@ -91,6 +91,7 @@ async function initClaude(c){
   store.kind='claude';
   const [db,user]=await Promise.all([c.use('db'),c.use('user')]);
   c.use('sample').then(s=>{store.sample=s}).catch(()=>{store.sample=null});
+  c.use('dictation').then(d=>{store.dict=d;if(S)render()}).catch(()=>{});
   if(!db||!user)return;
   const id=await user.id();if(!id)return;
   const base='data/users/'+id;
@@ -124,6 +125,8 @@ async function initSite(){
 async function initCloud(){
   try{const c=window.claude;if(c&&c.use)await initClaude(c);else await initSite()}
   catch(e){setStatus('Salvo neste aparelho')}
+  if(!store.locked)handleShare();
+  maybeWeekly();
 }
 function loginView(){return `<div class="welcome"><h1>Entrar</h1><p class="muted">Seus dados ficam guardados na sua conta e aparecem em qualquer aparelho. Digite seu e-mail e enviamos um link de acesso.</p>
 <form id="loginf"><label class="field"><span>E-mail</span><input type="text" inputmode="email" autocomplete="email" name="email" required></label><button class="btn">Receber link de acesso</button></form>
@@ -177,23 +180,34 @@ lanc:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2
 fixos:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 9h18M8 2v4M16 2v4M8 14l2.5 2.5L16 12"/></svg>',
 contas:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20M6 15h4"/></svg>',
 ia:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/><path d="M19 16l.8 2.2L22 19l-2.2.8L19 22l-.8-2.2L16 19l2.2-.8z"/></svg>'};
+Object.assign(ic,{
+pen:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg>',
+mic:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>',
+cam:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>',
+clip:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="4" width="12" height="17" rx="2"/><path d="M9 4h6v3H9zM9 12h6M9 16h4"/></svg>',
+lock:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>',
+eye:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>',
+eyeoff:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3l18 18M10.6 5.1A10 10 0 0 1 12 5c6.5 0 10 7 10 7a17 17 0 0 1-3.2 4.2M6.6 6.6A17 17 0 0 0 2 12s3.5 7 10 7a9.6 9.6 0 0 0 4.4-1"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg>'});
 const TABS=[['inicio','Início'],['lanc','Lançamentos'],['fixos','Fixos'],['contas','Contas'],['ia','Assistente']];
 
 /* ---------- render ---------- */
 function render(){
   const root=$('#root');
+  if(store.locked){root.innerHTML=lockView();return}
   if(store.needLogin){root.innerHTML=loginView();return}
+  if(W){root.innerHTML=wizardView();return}
   if(!S){root.innerHTML=welcome();return}
   const body={inicio:vInicio,lanc:vLanc,fixos:vFixos,contas:vContas,ia:vIA}[V.tab]();
-  root.innerHTML=`<div class="app"><nav class="nav"><div class="brand">Gestor Financeiro</div>${TABS.map(([k,l])=>`<button data-tab="${k}" aria-current="${V.tab===k}">${ic[k]}<span>${l}</span></button>`).join('')}</nav><main>${body}</main></div>${V.tab!=='ia'?'<button class="fab" data-act="newtx">+ Lançar</button>':''}`;
+  root.innerHTML=`<div class="app"><nav class="nav"><div class="brand">Gestor Financeiro</div>${TABS.map(([k,l])=>`<button data-tab="${k}" aria-current="${V.tab===k}">${ic[k]}<span>${l}</span></button>`).join('')}</nav><main>${body}</main></div>${V.tab!=='ia'?'<button class="fab" data-act="quick">+ Lançar</button>':''}`;
+  if(V.tab==='contas')securityCard();
   if(V.tab==='inicio'){drawChart();drawSankey()}
   if(V.tab==='ia'){const c=$('#chatend');if(c)c.scrollIntoView({block:'end'})}
 }
 function welcome(){return `<div class="welcome"><h1>Seu dinheiro, com origem e destino.</h1>
 <p class="muted">Cada real que entra mostra de onde veio e em qual conta caiu. Cada real que sai mostra de qual conta ou cartão saiu e para onde foi.</p>
 <ul><li>Contas, poupança, dinheiro e cartões de crédito com fatura</li><li>Gastos fixos cadastrados uma vez, com aviso do que vence e do que atrasou</li><li>Orçamento por categoria e resumo do mês</li><li>Assistente com IA: escreva “gastei 40 no almoço no cartão” e ele lança para você</li></ul>
-<div class="acts" style="justify-content:flex-start;margin-top:20px"><button class="btn" data-act="start-fresh">Começar do zero</button><button class="btn ghost" data-act="start-demo">Explorar com dados de exemplo</button></div>
-<p class="small muted" style="margin-top:16px">Dá para apagar o exemplo depois em Contas › Zerar dados.</p></div>`}
+<div class="acts" style="justify-content:flex-start;margin-top:20px"><button class="btn" data-act="start-wizard">Começar (2 minutos)</button><button class="btn ghost" data-act="start-demo">Explorar com dados de exemplo</button></div>
+<p class="small muted" style="margin-top:16px">Dá para apagar o exemplo depois em Contas › Zerar dados. Prefere cadastrar tudo sozinho? <button class="lnk" data-act="start-fresh">Começar em branco</button></p></div>`}
 
 function monthNav(){return `<div class="mnav"><button data-act="m-prev" aria-label="Mês anterior">‹</button><strong>${esc(mName(V.month))}</strong><button data-act="m-next" aria-label="Próximo mês">›</button></div>`}
 
@@ -207,15 +221,15 @@ function vInicio(){
   const flows=S.accounts.map(a=>{let i=0,o=0;for(const t of s.tx){if(t.to===a.id)i+=t.amount;if(t.from===a.id)o+=t.amount}return{a,i,o}}).filter(x=>x.i||x.o);
   const due=S.recurring.filter(r=>r.active).map(r=>({r,s:recStatus(r,m)})).filter(x=>x.s&&x.s.st!=='pago').sort((a,b)=>a.s.due<b.s.due?-1:1);
   return `<section class="band"><div class="wrap bandgrid"><div>
-  <div class="mnav" style="justify-content:space-between;flex-wrap:wrap;gap:8px">${monthNav()}<span class="status" id="st">${esc(store.status)}</span></div>
+  <div class="mnav" style="justify-content:space-between;flex-wrap:wrap;gap:8px">${monthNav()}<span class="status"><span id="st">${esc(store.status)}</span><button class="eyeb" data-act="hide" aria-label="${HIDE?'Mostrar valores':'Esconder valores'}" title="${HIDE?'Mostrar valores':'Esconder valores'}">${HIDE?ic.eyeoff:ic.eye}</button></span></div>
   <div class="small" style="color:#b9c3dd;margin-top:14px">Saldo nas contas hoje</div>
   <div class="bal num">${fmt(T.contas)}</div>
   <div class="small" style="color:#b9c3dd">${T.cartoes<0?`Faturas em aberto: <b class="num" style="color:#ff86ad">${fmt(-T.cartoes)}</b> · `:''}Patrimônio: <b class="num" style="color:#fff">${fmt(T.liq)}</b></div>
   <div class="figs"><div><span>Entrou</span><b class="num gIn">${fmt(s.inc)}</b></div><div><span>Saiu</span><b class="num gOut">${fmt(s.exp)}</b></div><div><span>Sobrou</span><b class="num">${fmt(s.res)}</b></div></div>
   ${f!==null&&due.length?`<div class="prev">Com os ${due.length} fixos que faltam, o saldo nas contas fecha o mês em <b class="num">${fmt(T.contas+f)}</b>.</div>`:''}
-  <form class="ask" id="quick"><input id="quickin" placeholder="Ex.: gastei 42,90 no almoço no cartão" autocomplete="off" aria-label="Lançar escrevendo"><button>Lançar</button></form>
+  <form class="ask" id="quick"><input id="quickin" placeholder="Ex.: gastei 42,90 no almoço no cartão" autocomplete="off" aria-label="Lançar escrevendo">${voiceOk()?`<button type="button" class="askic" data-act="q-voice" aria-label="Falar">${ic.mic}</button>`:''}${aiReady()?`<button type="button" class="askic" data-act="q-photo" aria-label="Foto do comprovante">${ic.cam}</button>`:''}<button>Lançar</button></form><input type="file" id="photoin" accept="image/*" capture="environment" hidden>
   </div><div class="fig" id="chart" aria-label="Entradas e saídas dos últimos seis meses"></div></div></section>
-  <div class="wrap">${m===CUR?alertsCard():''}<div class="cols">
+  <div class="wrap">${m===CUR?alertsCard():''}<div class="cols">${m===CUR?`<div class="wide">${weeklyCard()}</div>`:''}
   <div class="card wide"><header><h2>Caminho do dinheiro em ${esc(mName(m).split(' ')[0].toLowerCase())}</h2><span class="small muted">de onde veio › em qual conta passou › para onde foi</span></header><div class="sk" id="sankey"></div></div>
   <div class="stackc"><div class="card"><header><h2>Fixos que faltam pagar</h2><button class="lnk" data-tab="fixos">Ver todos</button></header>
   ${due.length?due.map(({r,s})=>recRow(r,s,m)).join(''):`<div class="empty">${S.recurring.length?'Tudo pago neste mês.':'Cadastre aluguel, internet, salário e outros fixos na aba Fixos.'}</div>`}</div>
@@ -279,7 +293,7 @@ function drawChart(){
 
 function drawSankey(){
   const el=$('#sankey');if(!el)return;
-  const tx=monthTx(V.month).filter(t=>t.type!=='transferencia');
+  const tx=monthTx(V.month).filter(t=>t.type!=='transferencia'&&!t.adj);
   if(!tx.length){el.style.height='auto';el.innerHTML='<div class="empty">Sem entradas ou saídas neste mês.</div>';return}
   const L={},Rt={},M={},lk=[];
   const inc=tx.filter(t=>t.type==='receita'),exp=tx.filter(t=>t.type==='despesa');
@@ -348,11 +362,12 @@ function vContas(){
   const T=totals();
   return `<div class="wrap page"><div class="ptitle"><h1>Contas e cartões</h1><button class="btn sm" data-act="newacct">+ Nova conta ou cartão</button></div>
   <div class="figs" style="margin:0 0 14px;grid-template-columns:repeat(auto-fit,minmax(9em,1fr))"><div style="background:var(--soft)"><span class="muted">Nas contas</span><b class="num">${fmt(T.contas)}</b></div><div style="background:var(--soft)"><span class="muted">Faturas</span><b class="num out">${fmt(-Math.min(0,T.cartoes))}</b></div><div style="background:var(--soft)"><span class="muted">Patrimônio</span><b class="num">${fmt(T.liq)}</b></div></div>
-  <div class="card">${S.accounts.map(a=>{const b=balance(a.id);const card=a.type==='cartao';const used=card?Math.max(0,-b):0;const fut=card?futureOn(a.id):0;return `<div class="acc"><div class="dot" style="background:${esc(a.color||'#475569')}">${esc(a.name[0]||'?')}</div><div class="click" data-editacct="${esc(a.id)}"><div class="ttl">${esc(a.name)}</div><div class="route">${esc(ACCT_TYPES[a.type]||'')}${card&&a.dueDay?` · vence dia ${Number(a.dueDay)}`:''}</div>${card&&a.limit?`<div class="bar"><i style="width:${Math.min(100,(used+fut)/a.limit*100)}%;background:var(--out)"></i></div><div class="small muted">${fmt(a.limit-used-fut)} livres de ${fmt(a.limit)}${fut?` · ${fmt(fut)} em parcelas futuras`:''}</div>`:card&&fut?`<div class="small muted">${fmt(fut)} em parcelas futuras</div>`:''}</div><div style="display:grid;justify-items:end;gap:4px"><span class="amt num ${b<0?'out':''}">${card?(used?fmt(used):'Sem fatura'):fmt(b)}</span>${card&&used?`<button class="btn sm" data-payinv="${esc(a.id)}">Pagar fatura</button>`:''}</div></div>`}).join('')}</div>
+  <div class="card">${S.accounts.map(a=>{const b=balance(a.id);const card=a.type==='cartao';const used=card?Math.max(0,-b):0;const fut=card?futureOn(a.id):0;return `<div class="acc"><div class="dot" style="background:${esc(a.color||'#475569')}">${esc(a.name[0]||'?')}</div><div class="click" data-editacct="${esc(a.id)}"><div class="ttl">${esc(a.name)}</div><div class="route">${esc(ACCT_TYPES[a.type]||'')}${card&&a.dueDay?` · vence dia ${Number(a.dueDay)}`:''}</div>${card&&a.limit?`<div class="bar"><i style="width:${Math.min(100,(used+fut)/a.limit*100)}%;background:var(--out)"></i></div><div class="small muted">${fmt(a.limit-used-fut)} livres de ${fmt(a.limit)}${fut?` · ${fmt(fut)} em parcelas futuras`:''}</div>`:card&&fut?`<div class="small muted">${fmt(fut)} em parcelas futuras</div>`:''}</div><div style="display:grid;justify-items:end;gap:4px"><span class="amt num ${b<0?'out':''}">${card?(used?fmt(used):'Sem fatura'):fmt(b)}</span><button class="lnk small ${!a.checked||daysTo(a.checked)<-30?'nudge':''}" data-check="${esc(a.id)}">${a.checked?`Conferido ${esc(brDate(a.checked).slice(0,5))}`:'Conferir com o banco'}</button>${card&&used?`<button class="btn sm" data-payinv="${esc(a.id)}">Pagar fatura</button>`:''}</div></div>`}).join('')}</div>
   <div class="card" style="margin-top:18px"><header><h2>Categorias e orçamento</h2><button class="btn sm ghost" data-act="newcat">+ Categoria</button></header>
   <p class="small muted" style="margin-top:0">Defina quanto quer gastar por mês em cada categoria. O Início avisa quando passar.</p>
   ${S.categories.filter(c=>c.kind==='despesa').map(c=>`<div class="row click" data-editcat="${esc(c.id)}"><div class="dot" style="background:${esc(c.color)}">${esc(c.name[0])}</div><div class="ttl">${esc(c.name)}</div><div class="num muted">${c.budget?fmt(c.budget):'sem limite'}</div></div>`).join('')}
   <h3 style="margin:14px 0 4px">Receitas</h3>${S.categories.filter(c=>c.kind==='receita').map(c=>`<div class="row click" data-editcat="${esc(c.id)}"><div class="dot" style="background:${esc(c.color)}">${esc(c.name[0])}</div><div class="ttl">${esc(c.name)}</div><div></div></div>`).join('')}</div>
+  <div class="card" style="margin-top:18px" id="seccard"></div>
   <div class="card" style="margin-top:18px"><h2>Seus dados</h2><p class="small muted">${store.mode!=='cloud'?'Salvos só neste aparelho. Faça backups.':store.kind==='claude'?'Salvos na sua conta Claude, só você vê. Uma cópia fica neste aparelho.':'Salvos na sua conta'+(store.email?' ('+esc(store.email)+')':'')+'. Uma cópia fica neste aparelho.'}</p>
   <div class="acts" style="justify-content:flex-start"><button class="btn sm ghost" data-act="import">Importar extrato</button><button class="btn sm ghost" data-act="export">Exportar relatório</button><button class="btn sm ghost" data-act="backup">Copiar backup</button><button class="btn sm ghost" data-act="restore">Restaurar backup</button><button class="btn sm danger" data-act="reset">Zerar dados</button>${store.kind==='site'&&store.uid?'<button class="btn sm ghost" data-act="logout">Sair</button>':''}${installEvt?'<button class="btn sm" data-act="install">Instalar app</button>':''}</div></div></div>`;
 }
@@ -679,6 +694,222 @@ function doImport(){
   const last=[...ms].sort().pop();if(last){V.month=last;V.tab='lanc'}render();toast(`${n} lançamentos importados`);
 }
 
+/* ---------- lançar rápido: escolher como ---------- */
+function quickSheet(){
+  const ai=aiReady();
+  sheet(`<h2>Lançar</h2><div class="qgrid">
+  <button class="qbtn" data-act="q-type">${ic.pen}<b>Digitar</b><span>valor, conta e categoria</span></button>
+  <button class="qbtn" data-act="q-voice" ${voiceOk()?'':'disabled'}>${ic.mic}<b>Falar</b><span>${voiceOk()?'“gastei 50 no mercado no débito”':'indisponível neste navegador'}</span></button>
+  <button class="qbtn" data-act="q-photo" ${ai?'':'disabled'}>${ic.cam}<b>Foto do comprovante</b><span>${ai?'nota, recibo ou Pix: a IA lê':'precisa do assistente ligado'}</span></button>
+  <button class="qbtn" data-act="q-paste" ${ai?'':'disabled'}>${ic.clip}<b>Colar aviso do banco</b><span>${ai?'notificação ou comprovante do Pix':'precisa do assistente ligado'}</span></button>
+  </div><p class="small muted" style="margin:12px 0 0">Tudo vira um rascunho para você conferir antes de salvar.</p>
+  <input type="file" id="photoin" accept="image/*" hidden>`);
+}
+/* ---------- voz ---------- */
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+const voiceOk=()=>store.kind==='claude'?!!store.dict:!!SR;
+let VOICE=null;
+function voiceSheet(){
+  sheet(`<h2>Fale o lançamento</h2><p class="muted small" style="margin-top:0">Ex.: “paguei 120 de luz no pix”, “almoço 38 reais no cartão”, “recebi 500 de freela”.</p>
+  <div class="vbox"><span class="vdot"></span><p id="vtext" class="vtext">Ouvindo…</p></div>
+  <div class="acts"><span></span><div style="display:flex;gap:8px"><button type="button" class="btn ghost" data-act="v-cancel">Cancelar</button><button type="button" class="btn" data-act="v-done">Pronto</button></div></div>`);
+  VOICE={text:'',partial:''};
+  const show=()=>{const el=$('#vtext');if(el)el.textContent=(VOICE.text+' '+VOICE.partial).trim()||'Ouvindo…'};
+  if(store.kind==='claude'){
+    const d=store.dict;VOICE.off=[d.onPartial(({text})=>{VOICE.partial=text;show()}),d.onFinal(({text})=>{VOICE.text+=text;VOICE.partial='';show()})];
+    d.start({language:'pt-BR'}).catch(e=>{if(e?.code!=='stopped'){closeVoice();toast(e?.code==='not_granted'?'Microfone não liberado':'Não deu para ouvir agora')}});
+  }else{
+    const r=new SR();r.lang='pt-BR';r.interimResults=true;r.continuous=false;VOICE.r=r;
+    r.onresult=e=>{let fin='',part='';for(const x of e.results)(x.isFinal?(fin+=x[0].transcript):(part+=x[0].transcript));VOICE.text=fin;VOICE.partial=part;show()};
+    r.onerror=e=>{if(e.error!=='aborted'){closeVoice();toast(e.error==='not-allowed'?'Microfone não liberado':'Não entendi, tente de novo')}};
+    r.onend=()=>{if(VOICE&&!VOICE.cancel)voiceDone()};
+    try{r.start()}catch(e){toast('Não deu para ouvir agora')}
+  }
+}
+function closeVoice(){if(!VOICE)return;VOICE.cancel=true;try{VOICE.r?.abort()}catch(e){}(VOICE.off||[]).forEach(f=>{try{f()}catch(e){}});if(store.kind==='claude')store.dict?.stop().catch(()=>{});VOICE=null;closeSheet()}
+async function voiceDone(){
+  if(!VOICE)return;const v=VOICE;v.cancel=true;
+  if(store.kind==='claude'){try{await store.dict.stop()}catch(e){}}else{try{v.r.stop()}catch(e){}}
+  (v.off||[]).forEach(f=>{try{f()}catch(e){}});
+  const text=(v.text+' '+v.partial).trim();VOICE=null;closeSheet();
+  if(!text)return toast('Não ouvi nada');
+  quickAdd(text);
+}
+/* ---------- foto / aviso colado: a IA lê e monta o rascunho ---------- */
+function shrinkImage(file){return new Promise((res,rej)=>{const img=new Image();const url=URL.createObjectURL(file);img.onload=()=>{const k=Math.min(1,1400/Math.max(img.width,img.height));const c=document.createElement('canvas');c.width=Math.round(img.width*k);c.height=Math.round(img.height*k);c.getContext('2d').drawImage(img,0,0,c.width,c.height);URL.revokeObjectURL(url);c.toBlob(b=>b?res(b):rej(new Error('img')),'image/jpeg',.8)};img.onerror=()=>{URL.revokeObjectURL(url);rej(new Error('img'))};img.src=url})}
+const blobToB64=b=>new Promise(r=>{const fr=new FileReader();fr.onload=()=>r(String(fr.result).split(',')[1]);fr.readAsDataURL(b)});
+const READ_HINT='Este conteúdo é um comprovante, nota fiscal, recibo, comprovante de Pix ou aviso/notificação de banco. Identifique UM lançamento: valor total pago ou recebido, data, estabelecimento ou pessoa. Pix enviado ou compra = despesa; Pix ou transferência recebida = receita; entre duas contas da lista = transferencia. Se citar "crédito"/"cartão" use a conta do tipo cartao; se citar o banco, use a conta com esse nome.';
+async function aiRead(text,image){
+  closeSheet();
+  if(!aiReady())return toast('O assistente não está ligado aqui');
+  toast(image?'Lendo o comprovante…':'Lendo o aviso…');
+  try{
+    let d;
+    if(store.kind==='site'){
+      const drafts=[];const content=[];
+      if(image)content.push({type:'image',source:{type:'base64',media_type:'image/jpeg',data:await blobToB64(image)}});
+      content.push({type:'text',text:`${READ_HINT} Use a ferramenta propor_lancamento, sem perguntas.${text?'\n\nTexto:\n'+text:''}`});
+      await siteLoop([{role:'user',content}],drafts);d=drafts[0];
+    }else{
+      const sample=await getSample();if(!sample)throw new Error('no');
+      const r=await sample.json(`Você converte um comprovante em um lançamento financeiro. ${ctx()}\n${READ_HINT}\nResponda só com JSON: {"type":"despesa"|"receita"|"transferencia","amount":número,"desc":"descrição curta","cat":"id da categoria ou vazio","from":"id da conta de onde sai ou vazio","to":"id da conta onde entra ou vazio","payee":"estabelecimento ou pessoa","date":"AAAA-MM-DD"}.${text?'\nTexto:\n'+text:'\nA imagem está anexada.'}`,{modelTier:'default',...(image?{images:[image]}:{})});
+      d=sanitizeDraft(r);
+    }
+    if(!d||!d.amount)throw new Error('vazio');
+    txForm(d);toast('Confira e salve');
+  }catch(e){txForm({desc:text?text.slice(0,60):''});toast(e?.code==='not_granted'?'Permissão da IA negada':'Não consegui ler. Complete o lançamento.')}
+}
+function pasteSheet(prefill){
+  sheet(`<h2>Colar aviso do banco</h2><form id="pastef"><p class="small muted" style="margin-top:0">Copie a notificação do banco ou o texto do comprovante do Pix e cole aqui.${store.kind==='site'?' No Android, também dá para compartilhar o aviso ou o print direto para o app.':''}</p>
+  <textarea name="t" required placeholder="Ex.: Pix enviado: R$ 85,00 para Maria Silva em 30/11 às 14:02">${esc(prefill||'')}</textarea>
+  <div class="acts"><span></span><div style="display:flex;gap:8px"><button type="button" class="btn ghost" data-act="close">Cancelar</button><button class="btn">Ler e preparar</button></div></div></form>`);
+}
+// Conteúdo compartilhado com o app pelo celular (Android: Compartilhar > Finanças)
+async function handleShare(){
+  if(!/[?&]share=1/.test(location.search))return;
+  history.replaceState(null,'',location.pathname);
+  try{const c=await caches.open('gf-share');const t=await c.match('/share/text');const i=await c.match('/share/image');const text=t?await t.text():'';const img=i?await i.blob():null;await c.delete('/share/text');await c.delete('/share/image');
+    if(!S)return;if(img)aiRead(text,await shrinkImage(img).catch(()=>img));else if(text)pasteSheet(text)}catch(e){}
+}
+
+/* ---------- conferir saldo com o banco ---------- */
+function checkSheet(a){
+  const card=a.type==='cartao';const b=balance(a.id);const cur=card?Math.max(0,-b):b;
+  sheet(`<h2>Conferir ${esc(a.name)}</h2><form id="checkf" data-acct="${esc(a.id)}">
+  <p class="small muted" style="margin-top:0">${card?'Abra o app do banco e veja quanto está a fatura atual (o que você deve hoje).':'Abra o app do banco e veja o saldo de agora.'} No Gestor está <b class="num">${fmt(cur)}</b>.</p>
+  <label class="field"><span>${card?'Fatura no banco':'Saldo no banco'}</span><input type="text" inputmode="decimal" name="v" class="bigamt num" placeholder="0,00" required></label>
+  <div id="checkdiff" class="small"></div>
+  <div class="acts"><span></span><div style="display:flex;gap:8px"><button type="button" class="btn ghost" data-act="close">Cancelar</button><button class="btn">Conferir</button></div></div></form>`);
+}
+function doCheck(f){
+  const a=acct(f.dataset.acct);const v=parseBR(new FormData(f).get('v'));if(!isFinite(v))return toast('Informe o valor');
+  const card=a.type==='cartao';const real=card?-Math.abs(v):v;const diff=Math.round((real-balance(a.id))*100)/100;
+  if(Math.abs(diff)<0.01){a.checked=TODAY;touch([],true);closeSheet();render();return toast('Tudo certo: bate com o banco')}
+  const box=$('#checkdiff');const more=diff>0;
+  box.innerHTML=`<div class="diffbox"><b>Diferença de <span class="num">${fmt(Math.abs(diff))}</span></b><p>${card?(more?'A fatura no banco está menor':'A fatura no banco está maior'):(more?'No banco tem mais do que aqui':'No banco tem menos do que aqui')}. Pode ser algo que não foi lançado. Veja os últimos lançamentos desta conta ou ajuste de uma vez.</p>
+  <div class="acts" style="justify-content:flex-start"><button type="button" class="btn sm ghost" data-act="check-see" data-id="${esc(a.id)}">Ver lançamentos</button><button type="button" class="btn sm ghost" data-act="check-missing" data-id="${esc(a.id)}" data-diff="${diff}">Lançar o que faltou</button><button type="button" class="btn sm" data-act="check-adjust" data-id="${esc(a.id)}" data-diff="${diff}">Ajustar saldo</button></div></div>`;
+}
+function adjustBalance(id,diff){
+  const a=acct(id);diff=Number(diff);
+  S.tx.push({id:uid(),date:TODAY,paid:true,type:diff>0?'receita':'despesa',amount:Math.abs(diff),desc:'Ajuste de saldo',cat:'',from:diff<0?id:'',to:diff>0?id:'',payee:'Conferência com o banco',adj:true});
+  a.checked=TODAY;touch([CUR],true);closeSheet();render();toast('Saldo ajustado. Fica registrado em Lançamentos.');
+}
+
+/* ---------- resumo da semana ---------- */
+function weekStats(){
+  const d7=addDays(TODAY,-6),d14=addDays(TODAY,-13);let w=0,pw=0;const byCat={};
+  for(const t of S.tx){if(t.type!=='despesa'||t.adj||t.date>TODAY)continue;if(t.date>=d7){w+=t.amount;const n=cat(t.cat)?.name||'Outros';byCat[n]=(byCat[n]||0)+t.amount}else if(t.date>=d14)pw+=t.amount}
+  const top=Object.entries(byCat).sort((a,b)=>b[1]-a[1]).slice(0,3);
+  const s=summary(CUR);let pin=0,pout=0;
+  for(const r of S.recurring){if(!r.active)continue;const st=recStatus(r,CUR);if(!st||st.st==='pago')continue;if(r.type==='receita')pin+=r.amount;if(r.type==='despesa')pout+=r.amount}
+  const goalsMonth=(S.goals||[]).reduce((x,g)=>x+(goalInfo(g).per||0),0);
+  const goalsDone=S.tx.filter(t=>t.goal&&ym(t.date)===CUR).reduce((x,t)=>x+t.amount,0);
+  const free=s.inc+pin-s.exp-pout-Math.max(0,goalsMonth-goalsDone);const daysLeft=dim(CUR)-Number(TODAY.slice(8))+1;
+  return{w,pw,top,free,daysLeft,perDay:free/daysLeft,goalsMonth};
+}
+function weeklyCard(){
+  const k=weekStats();const ws=S.settings?.weekly;const fresh=ws&&daysTo(ws.date)>-7;
+  const ch=k.pw?Math.round((k.w-k.pw)/k.pw*100):null;
+  return `<div class="card weekly"><header><h2>Sua semana</h2>${aiReady()?`<button class="lnk" data-act="weekly-ai">${fresh?'Atualizar resumo':'Resumo da IA'}</button>`:''}</header>
+  <div class="wk"><div><span class="muted small">Gastou em 7 dias</span><b class="num">${fmt(k.w)}</b>${ch!==null?`<span class="small ${ch>0?'out':'in'}">${ch>0?'+':''}${ch}% que na semana anterior</span>`:''}</div>
+  <div><span class="muted small">Ainda pode gastar até o fim do mês</span><b class="num ${k.free<0?'out':''}">${fmt(k.free)}</b><span class="small muted">${k.free>0?`cerca de ${fmt(k.perDay)} por dia`:'o mês já está no vermelho'}</span></div></div>
+  ${k.top.length?`<p class="small muted" style="margin:10px 0 0">Mais gastos: ${k.top.map(([n,v])=>`${esc(n)} <span class="num">${fmt(v)}</span>`).join(' · ')}</p>`:''}
+  ${fresh?`<div class="aiw">${mdLite(ws.text)}<p class="small muted" style="margin:6px 0 0">Resumo de ${esc(brDate(ws.date))}</p></div>`:''}
+  <p class="small muted" style="margin:8px 0 0">Conta o que entrou e saiu, os fixos que faltam${k.goalsMonth?' e o que guardar para as metas':''}.</p></div>`;
+}
+async function weeklyAI(auto){
+  if(!aiReady()||store.weeklyBusy)return;store.weeklyBusy=true;if(!auto)toast('Preparando o resumo…');
+  const k=weekStats();const data={hoje:TODAY,semana:{gastou:+k.w.toFixed(2),semana_anterior:+k.pw.toFixed(2),maiores:k.top},mes:monthReport(CUR),pode_gastar_ate_fim_do_mes:+k.free.toFixed(2),por_dia:+k.perDay.toFixed(2),dias_restantes:k.daysLeft,vencimentos:alerts().map(x=>({nome:x.name,vence:x.due,valor:x.amount})),metas:aiTools([])[5].execute()};
+  const prompt=`Escreva o resumo semanal das finanças do Murilo, em português do Brasil, em no máximo 4 linhas curtas com marcadores: onde mais gastou na semana, comparação com a semana anterior, quanto ainda pode gastar até o fim do mês (por dia) e um conselho prático. Use só estes dados, valores em R$:\n${JSON.stringify(data)}`;
+  try{
+    let text='';
+    if(store.kind==='site'){text=await siteLoop([{role:'user',content:prompt+'\nNão use ferramentas.'}],[])}
+    else{const s=await getSample();if(!s)throw 0;text=(await s(prompt,{modelTier:'quick',cache:false})).text}
+    if(text){S.settings=S.settings||{};S.settings.weekly={date:TODAY,text:text.trim()};touch([],true);render()}
+  }catch(e){if(!auto)toast('Não consegui gerar o resumo agora')}
+  store.weeklyBusy=false;
+}
+function maybeWeekly(){ // no site, gera sozinho uma vez por semana ao abrir
+  if(store.kind!=='site'||!S||!aiReady())return;const ws=S.settings?.weekly;if(ws&&daysTo(ws.date)>-7)return;weeklyAI(true);
+}
+
+/* ---------- começo guiado ---------- */
+const BANKS=['Nubank','Itaú','Bradesco','Banco do Brasil','Caixa','Santander','Inter','C6 Bank','PicPay','Mercado Pago','BTG','Sicredi'];
+const FIXOS=[['Salário','receita','Salário',5],['Aluguel','despesa','Moradia',5],['Condomínio','despesa','Moradia',10],['Luz','despesa','Contas da casa',15],['Água','despesa','Contas da casa',15],['Internet','despesa','Contas da casa',10],['Celular','despesa','Contas da casa',10],['Plano de saúde','despesa','Saúde',10],['Academia','despesa','Saúde',5],['Streaming','despesa','Assinaturas',15],['Escola ou faculdade','despesa','Educação',10],['Financiamento','despesa','Moradia',10]];
+let W=null;
+function startWizard(){W={step:1,accts:{},cards:{},fixos:{},cash:true};render()}
+function wizardView(){
+  const st=W.step;const dots=[1,2,3].map(i=>`<i class="${i<=st?'on':''}"></i>`).join('');
+  let body='';
+  if(st===1)body=`<h1>Onde está seu dinheiro?</h1><p class="muted">Toque nos bancos em que você tem conta e coloque o saldo de hoje. Dá para mudar tudo depois.</p>
+    <div class="chips">${BANKS.map(b=>`<button type="button" class="chip" data-wz="acct" data-name="${esc(b)}" aria-pressed="${!!W.accts[b]}">${esc(b)}</button>`).join('')}<button type="button" class="chip" data-wz="cash" aria-pressed="${W.cash}">Dinheiro na carteira</button></div>
+    <div class="wzlist">${Object.keys(W.accts).map(b=>`<label class="wzrow"><span>${esc(b)}</span><input type="text" inputmode="decimal" class="num" data-wzv="accts|${esc(b)}|v" value="${esc(W.accts[b].v||'')}" placeholder="Saldo de hoje"><select data-wzv="accts|${esc(b)}|t"><option value="corrente" ${W.accts[b].t!=='poupanca'?'selected':''}>Conta corrente</option><option value="poupanca" ${W.accts[b].t==='poupanca'?'selected':''}>Poupança</option></select></label>`).join('')}
+    ${W.cash?`<label class="wzrow"><span>Carteira</span><input type="text" inputmode="decimal" class="num" data-wzv="cashv" value="${esc(W.cashv||'')}" placeholder="Quanto tem"><span></span></label>`:''}</div>
+    <div class="small muted" style="margin-top:8px">Outro banco? <input type="text" id="wzother" placeholder="Nome" style="width:auto;display:inline-block;padding:6px 10px"> <button type="button" class="btn sm ghost" data-wz="other">Adicionar</button></div>`;
+  if(st===2)body=`<h1>Cartões de crédito</h1><p class="muted">Quais cartões você usa? Com o dia de vencimento, o app avisa antes da fatura vencer.</p>
+    <div class="chips">${BANKS.map(b=>`<button type="button" class="chip" data-wz="card" data-name="${esc(b)}" aria-pressed="${!!W.cards[b]}">${esc(b)}</button>`).join('')}</div>
+    <div class="wzlist">${Object.keys(W.cards).map(b=>`<div class="wzrow c3"><span>${esc(b)}</span><input type="text" inputmode="decimal" class="num" data-wzv="cards|${esc(b)}|f" value="${esc(W.cards[b].f||'')}" placeholder="Fatura atual"><input type="text" inputmode="decimal" class="num" data-wzv="cards|${esc(b)}|l" value="${esc(W.cards[b].l||'')}" placeholder="Limite"><input type="number" min="1" max="31" data-wzv="cards|${esc(b)}|d" value="${esc(W.cards[b].d||'')}" placeholder="Vence dia"></div>`).join('')||'<p class="small muted">Não usa cartão? É só seguir.</p>'}</div>`;
+  if(st===3){const srcs=wzSources();body=`<h1>O que se repete todo mês</h1><p class="muted">Marque seus gastos e receitas fixos. O app avisa quando vencerem e calcula como o mês vai fechar.</p>
+    <div class="chips">${FIXOS.map(([n])=>`<button type="button" class="chip" data-wz="fixo" data-name="${esc(n)}" aria-pressed="${!!W.fixos[n]}">${esc(n)}</button>`).join('')}</div>
+    <div class="wzlist">${Object.keys(W.fixos).map(n=>{const f=W.fixos[n],rec=FIXOS.find(x=>x[0]===n)[1]==='receita';return `<div class="wzrow c3"><span>${esc(n)}</span><input type="text" inputmode="decimal" class="num" data-wzv="fixos|${esc(n)}|v" value="${esc(f.v||'')}" placeholder="Valor"><input type="number" min="1" max="31" data-wzv="fixos|${esc(n)}|d" value="${esc(f.d||'')}" placeholder="Dia"><select data-wzv="fixos|${esc(n)}|s" aria-label="${rec?'Entra em':'Sai de'}">${srcs.filter(x=>!rec||!x.card).map(x=>`<option value="${esc(x.key)}" ${f.s===x.key?'selected':''}>${rec?'entra em ':'sai de '}${esc(x.name)}</option>`).join('')}</select></div>`}).join('')}</div>`}
+  return `<div class="welcome wizard"><div class="wzdots">${dots}<span class="small muted">Passo ${st} de 3</span></div>${body}
+  <div class="acts" style="margin-top:22px"><button type="button" class="btn ghost" data-wz="${st===1?'cancel':'back'}">${st===1?'Voltar':'Anterior'}</button><div style="display:flex;gap:8px"><button type="button" class="btn ghost" data-wz="skip">${st===3?'Pular':'Pular etapa'}</button><button type="button" class="btn" data-wz="next">${st===3?'Concluir':'Continuar'}</button></div></div></div>`;
+}
+function wzSources(){const out=Object.keys(W.accts).map(b=>({key:'a|'+b,name:b,card:false}));if(W.cash)out.push({key:'cash',name:'Carteira',card:false});Object.keys(W.cards).forEach(b=>out.push({key:'c|'+b,name:'Cartão '+b,card:true}));if(!out.length)out.push({key:'a|Conta corrente',name:'Conta corrente',card:false});return out}
+function wzFinish(){
+  const A=[];const map={};let i=0;const col=()=>PALETTE[(i++)%PALETTE.length];
+  const accts=Object.keys(W.accts).length?W.accts:{'Conta corrente':{}};
+  for(const b in accts){const a={id:uid(),name:b+(accts[b].t==='poupanca'?' Poupança':''),type:accts[b].t==='poupanca'?'poupanca':'corrente',initial:parseBR(accts[b].v||0)||0,color:col()};A.push(a);map['a|'+b]=a.id}
+  if(W.cash){const a={id:uid(),name:'Carteira',type:'carteira',initial:parseBR(W.cashv||0)||0,color:'#b45309'};A.push(a);map.cash=a.id}
+  for(const b in W.cards){const c=W.cards[b];const a={id:uid(),name:'Cartão '+b,type:'cartao',initial:-Math.abs(parseBR(c.f||0)||0),limit:parseBR(c.l||0)||0,dueDay:Number(c.d)||undefined,color:col()};A.push(a);map['c|'+b]=a.id}
+  const C=mkCats();const R=[];
+  for(const n in W.fixos){const f=W.fixos[n];const [,type,catn,day]=FIXOS.find(x=>x[0]===n);const v=parseBR(f.v||0);if(!(v>0))continue;const src=map[f.s]||A.find(a=>a.type!=='cartao')?.id;
+    R.push({id:uid(),desc:n,type,amount:v,cat:C.find(c=>c.name===catn)?.id||'',from:type==='despesa'?src:'',to:type==='receita'?src:'',payee:'',day:Math.max(1,Math.min(31,Number(f.d)||day)),active:true,start:(Number(f.d)||day)<Number(TODAY.slice(8))?addM(CUR,1):CUR})} // o que já venceu neste mês provavelmente já foi pago
+  W=null;setAll({accounts:A,categories:C,recurring:R,goals:[],settings:{},tx:[]});V.tab='inicio';render();toast('Pronto! Agora é só lançar.');
+}
+function wzClick(d,btn){
+  const st=W.step;
+  if(d.wz==='acct'){W.accts[d.name]?delete W.accts[d.name]:W.accts[d.name]={t:'corrente'}}
+  else if(d.wz==='cash')W.cash=!W.cash;
+  else if(d.wz==='card'){W.cards[d.name]?delete W.cards[d.name]:W.cards[d.name]={}}
+  else if(d.wz==='fixo'){if(W.fixos[d.name])delete W.fixos[d.name];else{const src=wzSources();const rec=FIXOS.find(x=>x[0]===d.name)[1]==='receita';W.fixos[d.name]={d:FIXOS.find(x=>x[0]===d.name)[3],s:(rec?src.find(x=>!x.card):src.find(x=>x.card&&/streaming|academia/i.test(d.name))||src[0])?.key}}}
+  else if(d.wz==='other'){const n=$('#wzother')?.value.trim();if(n)W.accts[n]={t:'corrente'}}
+  else if(d.wz==='cancel'){W=null}
+  else if(d.wz==='back')W.step=st-1;
+  else if(d.wz==='next'||d.wz==='skip'){if(d.wz==='skip'){if(st===1){W.accts={}}if(st===2)W.cards={};if(st===3)W.fixos={}}if(st===3)return wzFinish();W.step=st+1}
+  render();if(d.wz==='next'||d.wz==='back'||d.wz==='skip')scrollTo(0,0);
+}
+
+/* ---------- privacidade: esconder valores e bloqueio por digital/rosto ---------- */
+const LKEY='gf-lock';
+let HIDE=false;try{HIDE=localStorage.getItem('gf-hide')==='1'}catch(e){}
+function applyHide(){document.documentElement.classList.toggle('hidev',HIDE)}
+function toggleHide(){HIDE=!HIDE;try{localStorage.setItem('gf-hide',HIDE?'1':'0')}catch(e){}applyHide();render()}
+const lockId=()=>{try{return localStorage.getItem(LKEY)}catch(e){return null}};
+const b64u=buf=>btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+const unb64u=s=>Uint8Array.from(atob(s.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0));
+async function bioAvailable(){try{return store.kind!=='claude'&&!!window.PublicKeyCredential&&await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable()}catch(e){return false}}
+async function enableLock(){
+  try{const cred=await navigator.credentials.create({publicKey:{challenge:crypto.getRandomValues(new Uint8Array(32)),rp:{name:'Gestor Financeiro',id:location.hostname},user:{id:crypto.getRandomValues(new Uint8Array(16)),name:store.email||'gestor',displayName:'Gestor Financeiro'},pubKeyCredParams:[{type:'public-key',alg:-7},{type:'public-key',alg:-257}],authenticatorSelection:{authenticatorAttachment:'platform',userVerification:'required',residentKey:'preferred'},timeout:60000}});
+    localStorage.setItem(LKEY,b64u(cred.rawId));toast('Pronto: o app vai pedir sua digital ou rosto ao abrir');render()}
+  catch(e){toast('Não foi ativado')}
+}
+function disableLock(){try{localStorage.removeItem(LKEY)}catch(e){}toast('Desbloqueio desligado');render()}
+async function unlock(){
+  try{await navigator.credentials.get({publicKey:{challenge:crypto.getRandomValues(new Uint8Array(32)),allowCredentials:[{type:'public-key',id:unb64u(lockId())}],userVerification:'required',timeout:60000,rpId:location.hostname}});store.locked=false;render();setTimeout(handleShare,50)}
+  catch(e){toast('Não reconheceu. Tente de novo.')}
+}
+function lockView(){return `<div class="welcome lock"><div class="lockic">${ic.lock}</div><h1>Gestor Financeiro</h1><p class="muted">Use sua digital ou rosto para abrir.</p><button class="btn" data-act="unlock">Desbloquear</button>
+  <p class="small muted" style="margin-top:28px">Não funcionou? <button class="lnk" data-act="lock-reset">Entrar de novo pelo e-mail</button></p></div>`}
+let hiddenAt=0;
+document.addEventListener('visibilitychange',()=>{if(document.hidden)hiddenAt=Date.now();else if(lockId()&&store.kind!=='claude'&&hiddenAt&&Date.now()-hiddenAt>120000){store.locked=true;closeSheet();render()}});
+async function securityCard(){
+  const el=$('#seccard');if(!el)return;const bio=await bioAvailable();
+  el.innerHTML=`<h2>Privacidade e segurança</h2>
+  <div class="secrow"><div><b>Esconder valores</b><div class="small muted">Embaça saldos e valores na tela, para abrir o app em público. Também no olho ao lado do mês.</div></div><button class="btn sm ${HIDE?'':'ghost'}" data-act="hide">${HIDE?'Mostrar':'Esconder'}</button></div>
+  <div class="secrow"><div><b>Digital ou rosto ao abrir</b><div class="small muted">${store.kind==='claude'?'Disponível no site instalado no celular.':bio?'Pede a biometria do celular ao abrir o app e depois de 2 minutos fora dele.':'Este aparelho ou navegador não oferece biometria para sites.'}</div></div>${bio?(lockId()?'<button class="btn sm ghost" data-act="lock-off">Desligar</button>':'<button class="btn sm" data-act="lock-on">Ligar</button>'):''}</div>`;
+}
+
 /* ---------- AI ---------- */
 async function getSample(){if(store.sample===undefined){try{store.sample=window.claude?.use?await window.claude.use('sample'):null}catch(e){store.sample=null}}return store.sample}
 function ctx(){
@@ -768,6 +999,8 @@ async function ask(q){
 /* ---------- events ---------- */
 document.addEventListener('click',e=>{
   const b=e.target.closest('button,[data-edit],[data-editrec],[data-editacct],[data-editcat]');if(!b)return;const d=b.dataset;
+  if(d.wz&&W)return wzClick(d,b);
+  if(d.check){const a=acct(d.check);if(a)checkSheet(a);return}
   if(d.editgoal){const g=goal(d.editgoal);if(g)goalForm(g);return}
   if(d.savegoal){const g=goal(d.savegoal);if(g)saveGoalSheet(g);return}
   if(d.imp&&IMP){if(d.imp==='flip'){IMP.flip=!IMP.flip;IMP.rows.forEach(r=>r.cat=undefined);prepImport()}else IMP.rows.forEach(r=>r.on=d.imp==='all');return showImport()}
@@ -799,6 +1032,23 @@ document.addEventListener('click',e=>{
     case 'newrec':return txForm({day:5,active:true},true);
     case 'newacct':return acctForm({});
     case 'newcat':return catForm({});
+    case 'quick':return quickSheet();
+    case 'q-type':return txForm({});
+    case 'q-voice':closeSheet();return voiceSheet();
+    case 'q-photo':{const inp=$('#photoin');if(inp){inp.value='';inp.click()}return}
+    case 'q-paste':return pasteSheet();
+    case 'v-cancel':return closeVoice();
+    case 'v-done':return voiceDone();
+    case 'check-see':V.acct=d.id;V.tab='lanc';closeSheet();render();return scrollTo(0,0);
+    case 'check-missing':{const df=Number(d.diff);const a=acct(d.id);const card=a.type==='cartao';closeSheet();return txForm(df<0?{type:'despesa',amount:Math.abs(df),from:a.id}:card?{type:'transferencia',amount:df,to:a.id,from:S.accounts.find(x=>x.type==='corrente')?.id}:{type:'receita',amount:df,to:a.id})}
+    case 'check-adjust':return adjustBalance(d.id,d.diff);
+    case 'weekly-ai':return weeklyAI(false);
+    case 'start-wizard':return startWizard();
+    case 'hide':return toggleHide();
+    case 'lock-on':return enableLock();
+    case 'lock-off':return disableLock();
+    case 'unlock':return unlock();
+    case 'lock-reset':try{localStorage.removeItem(LKEY)}catch(e){}store.locked=false;S=null;try{localStorage.removeItem(LS)}catch(e){}store.sb?.auth.signOut();store.needLogin=!!store.sb;return render();
     case 'newgoal':return goalForm({});
     case 'newgoal-emerg':return goalForm({name:'Reserva de emergência',target:Math.round(avgMonthlyExp()*6/100)*100||'',deadline:addM(CUR,11)});
     case 'alertcfg':return alertCfgSheet();
@@ -818,6 +1068,8 @@ document.addEventListener('submit',e=>{
   e.preventDefault();const f=e.target;const fid=f.getAttribute('id'); // f.id pode ser o campo name="id"
   if(fid==='txf')return saveTx(f);
   if(fid==='goalf')return saveGoalForm(f);
+  if(fid==='pastef'){const t=String(new FormData(f).get('t')||'').trim();if(t)aiRead(t,null);return}
+  if(fid==='checkf')return doCheck(f);
   if(fid==='savegf')return doSaveGoal(f);
   if(fid==='alertf'){S.settings=S.settings||{};S.settings.alertDays=Number(new FormData(f).get('days'));touch([],true);closeSheet();render();return toast('Avisos ajustados')}
   if(fid==='impf'){readImport(f).catch(()=>toast('Não consegui ler esse arquivo'));return}
@@ -832,11 +1084,14 @@ document.addEventListener('submit',e=>{
 });
 document.addEventListener('change',e=>{const d=e.target.dataset;if(e.target.id==='facct'){V.acct=e.target.value;render()}
   if(IMP&&d.impon!==undefined){const r=IMP.rows[Number(d.impon)];r.on=e.target.checked;e.target.closest('.irow').classList.toggle('off',!r.on);updImp()}
-  if(IMP&&d.impcat!==undefined){IMP.rows[Number(d.impcat)].cat=e.target.value}});
+  if(IMP&&d.impcat!==undefined){IMP.rows[Number(d.impcat)].cat=e.target.value}
+  if(e.target.id==='photoin'&&e.target.files?.[0]){const file=e.target.files[0];shrinkImage(file).then(b=>aiRead('',b)).catch(()=>toast('Não consegui abrir a foto'))}});
+document.addEventListener('input',e=>{const k=e.target.dataset?.wzv;if(!k||!W)return;if(k==='cashv'){W.cashv=e.target.value;return}const [grp,name,fld]=k.split('|');if(W[grp]?.[name])W[grp][name][fld]=e.target.value});
 document.addEventListener('input',e=>{if(e.target.id==='fq'){V.q=e.target.value;const pos=e.target.selectionStart;render();const n=$('#fq');n.focus();n.setSelectionRange(pos,pos)}});
 document.addEventListener('keydown',e=>{if(e.key==='Escape')closeSheet()});
 
 /* ---------- boot ---------- */
 let installEvt=null;window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();installEvt=e});
-S=lsGet();render();initCloud();
+S=lsGet();applyHide();if(lockId()&&!window.claude)store.locked=true;render();initCloud();
+if(/[?&]acao=lancar/.test(location.search)){history.replaceState(null,'',location.pathname);if(S&&!store.locked)quickSheet()}
 }

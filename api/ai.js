@@ -10,7 +10,8 @@ const SYSTEM = `Você é o assistente financeiro dentro do app pessoal "Gestor F
 Responda em português do Brasil, direto e curto (até 8 linhas), com valores em R$.
 Consulte os dados com as ferramentas antes de responder e nunca invente números.
 Para registrar um gasto, receita ou transferência, use propor_lancamento: você não salva sozinho, o usuário confere e confirma.
-Em propor_lancamento: "cartão" ou "crédito" indica a conta de tipo cartao; "pix", "débito" ou nada indica a conta corrente principal; "dinheiro" indica a carteira; "ontem" é a véspera de hoje; "em 10x" ou "parcelado em 10" vira parcelas: 10 com amount igual ao valor total.`;
+Em propor_lancamento: "cartão" ou "crédito" indica a conta de tipo cartao; "pix", "débito" ou nada indica a conta corrente principal; "dinheiro" indica a carteira; "ontem" é a véspera de hoje; "em 10x" ou "parcelado em 10" vira parcelas: 10 com amount igual ao valor total.
+Fotos de comprovante, nota fiscal ou Pix e avisos de banco colados: extraia um lançamento e use propor_lancamento. Pix enviado ou compra = despesa; recebido = receita.`;
 
 const mes = { type: 'string', description: 'Mês no formato AAAA-MM' };
 const TOOLS = [
@@ -54,7 +55,7 @@ export default async function handler(req, res) {
   if (allowed.length && !allowed.includes(String(user.email).toLowerCase())) return res.status(403).json({ error: 'forbidden' });
 
   const { messages, context } = req.body || {};
-  if (!Array.isArray(messages) || !messages.length || messages.length > 80 || JSON.stringify(messages).length > 400000) {
+  if (!Array.isArray(messages) || !messages.length || messages.length > 80 || JSON.stringify(messages).length > 4000000 /* fotos de comprovante vêm reduzidas no aparelho */) {
     return res.status(400).json({ error: 'bad_request' });
   }
 
