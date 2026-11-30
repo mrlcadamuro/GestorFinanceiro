@@ -33,7 +33,7 @@ Sem Supabase configurado, o app funciona igual, salvando só no aparelho.
 
 ### 3. Vercel (hospedagem, gratuito)
 1. Entre em https://vercel.com com sua conta do GitHub e clique em **Add New > Project**.
-2. Escolha o repositório `gestor-financeiro`. Não mude nada nas configurações de build.
+2. Escolha o repositório `GestorFinanceiro`. Não mude nada nas configurações de build.
 3. Em **Environment Variables**, adicione:
 
 | Nome | Valor |
