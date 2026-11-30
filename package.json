@@ -1,0 +1,12 @@
+{
+  "name": "gestor-financeiro",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build:claude": "node scripts/build-claude.mjs"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.14.0"
+  },
+  "engines": { "node": ">=20" }
+}
