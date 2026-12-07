@@ -3,7 +3,7 @@
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 const css = readFileSync('public/styles.css', 'utf8');
 const js = readFileSync('public/app.js', 'utf8');
-const html = `<title>Gestor Financeiro</title>
+const html = `<title>Rumo · Finanças</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@600;700;800&family=Red+Hat+Text:wght@400;500;700&display=swap" rel="stylesheet">

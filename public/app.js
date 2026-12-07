@@ -24,6 +24,13 @@ const mkCats=budgets=>DEFAULT_CATS.map(([name,kind],i)=>({id:'c'+i,name,kind,col
 
 let S=null; // {accounts,categories,recurring,tx}
 const V={tab:'inicio',month:CUR,filter:'todos',acct:'',q:'',chat:[],busy:false};
+/* ---------- marca e plano ---------- */
+const BRAND='Rumo';
+const LOGO='<svg class="logo" viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="16" fill="#0b1f4b"/><path d="M19 45c0-14 26-12 26-26" stroke="#fff" stroke-width="5.5" fill="none" stroke-linecap="round"/><circle cx="19" cy="45" r="7.5" fill="#3ddc97"/><circle cx="45" cy="19" r="7.5" fill="#ff5c8a"/></svg>';
+// Preços mostrados no app; mantenha iguais aos da página de vendas (public/index.html) e aos do Mercado Pago.
+const PRICE={mes:'R$ 14,90',ano:'R$ 119,00',anoMes:'R$ 9,92'};
+const PREMIUM_FEATS={ia:'Assistente com IA sem limite: pergunte, lance escrevendo, falando ou pela foto do comprovante',importar:'Importar extrato e fatura do banco (OFX e CSV)',metas:'Metas de economia com quanto guardar por mês',relatorio:'Relatório completo em PDF e planilha para Excel'};
+const FEAT_WHY={ia:'Suas perguntas grátis deste mês acabaram.',importar:'Importar extrato faz parte do Premium.',metas:'Metas de economia fazem parte do Premium.',relatorio:'Relatórios e planilhas fazem parte do Premium.'};
 let store={mode:'local',kind:'local',backend:null,sample:undefined,dirty:new Set(),cfgDirty:false,timer:null,status:'Salvo neste aparelho'};
 
 /* ---------- data helpers ---------- */
@@ -111,7 +118,7 @@ async function initSite(){
   const start=async session=>{
     if(!session){store.needLogin=true;render();return}
     if(store.uid===session.user.id)return;
-    store.needLogin=false;store.uid=session.user.id;store.email=session.user.email;
+    store.needLogin=false;store.uid=session.user.id;store.email=session.user.email;loadPlan().then(afterPayment);
     const uid=session.user.id;
     await loadFrom({
       put:async(k,v)=>{const {error}=await sb.from('user_data').upsert({user_id:uid,key:k,value:v,updated_at:new Date().toISOString()});if(error)throw error},
@@ -128,9 +135,54 @@ async function initCloud(){
   if(!store.locked)handleShare();
   maybeWeekly();
 }
-function loginView(){return `<div class="welcome"><h1>Entrar</h1><p class="muted">Seus dados ficam guardados na sua conta e aparecem em qualquer aparelho. Digite seu e-mail e enviamos um link de acesso.</p>
+function loginView(){return `<div class="welcome login"><a class="wordmark" href="/">${LOGO}<span>${BRAND}</span></a><h1>Entre na sua conta</h1><p class="muted">Digite seu e-mail e enviamos um link de acesso. Não tem conta? O mesmo link cria uma, grátis. Seus dados aparecem em qualquer aparelho.</p>
 <form id="loginf"><label class="field"><span>E-mail</span><input type="text" inputmode="email" autocomplete="email" name="email" required></label><button class="btn">Receber link de acesso</button></form>
-<p class="small muted" id="loginmsg" style="margin-top:14px"></p></div>`}
+<p class="small muted" id="loginmsg" style="margin-top:14px" role="status"></p><p class="small muted legal">Ao entrar você concorda com os <a href="/termos">Termos de uso</a> e a <a href="/privacidade">Política de privacidade</a>.</p></div>`}
+
+/* ---------- plano (Grátis / Premium) ---------- */
+// Sem cobrança configurada no servidor (store.billing=false) tudo fica liberado, como no uso pessoal.
+const isPremium=()=>!store.billing||store.plan==='premium';
+function needPremium(feat){if(isPremium())return false;upgradeSheet(feat);return true}
+async function authHeader(){const {data}=await store.sb.auth.getSession();return {authorization:'Bearer '+(data.session?.access_token||'')}}
+async function loadPlan(){
+  try{const r=await fetch('/api/me',{headers:await authHeader()});if(!r.ok)return;const m=await r.json();
+    Object.assign(store,{billing:!!m.billing,plan:m.plan||'free',until:m.until||null,aiLeft:m.aiLeft,aiLimit:m.aiLimit,renews:!!m.renews});render();return m}catch(e){}
+}
+function upgradeSheet(feat){
+  sheet(`<div class="upg"><div class="upgh">${LOGO}<div><h2>${BRAND} Premium</h2>${feat&&FEAT_WHY[feat]?`<p class="muted small">${esc(FEAT_WHY[feat])}</p>`:''}</div></div>
+  <ul class="checks">${Object.values(PREMIUM_FEATS).map(t=>`<li>${esc(t)}</li>`).join('')}<li>Tudo do plano Grátis: contas, cartões, fixos, orçamento e Caminho do dinheiro</li></ul>
+  <div class="prices"><button class="price" data-act="checkout" data-period="ano"><span class="tag ok">Mais escolhido</span><b>${PRICE.ano}<small>/ano</small></b><span class="muted small">Pix ou cartão, pagamento único por 12 meses (sai ${PRICE.anoMes} por mês)</span></button>
+  <button class="price" data-act="checkout" data-period="mes"><b>${PRICE.mes}<small>/mês</small></b><span class="muted small">no cartão, renova todo mês, cancele quando quiser</span></button></div>
+  <p class="small muted">Pagamento seguro pelo Mercado Pago. Seus dados continuam seus no plano Grátis, sempre.</p>
+  <div class="acts"><span></span><button class="btn ghost" data-act="close">Agora não</button></div></div>`)
+}
+async function checkout(period){
+  toast('Abrindo o pagamento…');
+  try{const r=await fetch('/api/checkout',{method:'POST',headers:{'content-type':'application/json',...await authHeader()},body:JSON.stringify({period})});
+    const m=await r.json().catch(()=>({}));if(r.ok&&m.url){location.href=m.url;return}
+    toast(r.status===501?'A assinatura abre em breve':r.status===409?'Sua assinatura mensal já está ativa':'Não consegui abrir o pagamento. Tente de novo.')}catch(e){toast('Sem conexão. Tente de novo.')}
+}
+// Volta do Mercado Pago: o aviso de pagamento pode levar alguns segundos para chegar
+async function afterPayment(){
+  const m=location.search.match(/[?&]assinatura=(ok|pendente|erro)/);if(!m)return;history.replaceState(null,'',location.pathname);
+  if(m[1]==='erro')return toast('O pagamento não foi concluído. Tente de novo quando quiser.');
+  if(m[1]==='pendente')return toast('Pagamento em análise. O Premium libera assim que for aprovado.');
+  toast('Pagamento recebido. Liberando o Premium…');
+  for(const w of [2000,4000,8000,15000]){await new Promise(r=>setTimeout(r,w));const p=await loadPlan();if(p?.plan==='premium'){toast('Premium liberado. Aproveite!');return}}
+  toast('O Premium aparece em instantes. Se demorar, abra o app de novo.');
+}
+function cancelSub(){
+  confirmSheet('Cancelar a renovação?','O Premium continua até o fim do mês já pago e depois sua conta volta ao plano Grátis, com todos os dados.','Cancelar renovação',async()=>{
+    try{const r=await fetch('/api/cancel',{method:'POST',headers:await authHeader()});if(!r.ok)throw 0;store.renews=false;toast('Renovação cancelada');render()}catch(e){toast('Não consegui cancelar agora. Tente de novo.')}
+  });
+}
+function planCard(){
+  if(store.kind!=='site'||!store.billing)return '';
+  const prem=store.plan==='premium';
+  return `<div class="card plan${prem?' prem':''}" style="margin-top:18px"><header><h2>Seu plano: ${prem?'Premium':'Grátis'}</h2>${prem?'<span class="tag ok">Ativo</span>':''}</header>
+  <p class="small muted" style="margin-top:0">${prem?(store.until?'Renova ou vence em '+esc(new Date(store.until).toLocaleDateString('pt-BR'))+'.':'Todos os recursos liberados.'):`Assistente com IA: ${Number(store.aiLeft)||0} de ${Number(store.aiLimit)||0} perguntas grátis restantes este mês.`}</p>
+  ${prem?(store.renews?`<p class="small muted">Assinatura mensal no cartão.</p><button class="btn sm ghost" data-act="cancel-sub">Cancelar renovação</button>`:(store.until?`<button class="btn sm ghost" data-act="checkout" data-period="ano">Renovar por mais 12 meses</button>`:'')):`<button class="btn" data-act="upgrade">Conhecer o Premium</button>`}</div>`
+}
 
 /* ---------- demo ---------- */
 function demo(){
@@ -198,12 +250,12 @@ function render(){
   if(W){root.innerHTML=wizardView();return}
   if(!S){root.innerHTML=welcome();return}
   const body={inicio:vInicio,lanc:vLanc,fixos:vFixos,contas:vContas,ia:vIA}[V.tab]();
-  root.innerHTML=`<div class="app"><nav class="nav"><div class="brand">Gestor Financeiro</div>${TABS.map(([k,l])=>`<button data-tab="${k}" aria-current="${V.tab===k}">${ic[k]}<span>${l}</span></button>`).join('')}</nav><main>${body}</main></div>${V.tab!=='ia'?'<button class="fab" data-act="quick">+ Lançar</button>':''}`;
+  root.innerHTML=`<div class="app"><nav class="nav"><div class="brand">${LOGO}<span>${BRAND}</span></div>${TABS.map(([k,l])=>`<button data-tab="${k}" aria-current="${V.tab===k}">${ic[k]}<span>${l}</span></button>`).join('')}</nav><main>${body}</main></div>${V.tab!=='ia'?'<button class="fab" data-act="quick">+ Lançar</button>':''}`;
   if(V.tab==='contas')securityCard();
   if(V.tab==='inicio'){drawChart();drawSankey()}
   if(V.tab==='ia'){const c=$('#chatend');if(c)c.scrollIntoView({block:'end'})}
 }
-function welcome(){return `<div class="welcome"><h1>Seu dinheiro, com origem e destino.</h1>
+function welcome(){return `<div class="welcome"><div class="wordmark">${LOGO}<span>${BRAND}</span></div><h1>Seu dinheiro, com origem e destino.</h1>
 <p class="muted">Cada real que entra mostra de onde veio e em qual conta caiu. Cada real que sai mostra de qual conta ou cartão saiu e para onde foi.</p>
 <ul><li>Contas, poupança, dinheiro e cartões de crédito com fatura</li><li>Gastos fixos cadastrados uma vez, com aviso do que vence e do que atrasou</li><li>Orçamento por categoria e resumo do mês</li><li>Assistente com IA: escreva “gastei 40 no almoço no cartão” e ele lança para você</li></ul>
 <div class="acts" style="justify-content:flex-start;margin-top:20px"><button class="btn" data-act="start-wizard">Começar (2 minutos)</button><button class="btn ghost" data-act="start-demo">Explorar com dados de exemplo</button></div>
@@ -367,6 +419,7 @@ function vContas(){
   <p class="small muted" style="margin-top:0">Defina quanto quer gastar por mês em cada categoria. O Início avisa quando passar.</p>
   ${S.categories.filter(c=>c.kind==='despesa').map(c=>`<div class="row click" data-editcat="${esc(c.id)}"><div class="dot" style="background:${esc(c.color)}">${esc(c.name[0])}</div><div class="ttl">${esc(c.name)}</div><div class="num muted">${c.budget?fmt(c.budget):'sem limite'}</div></div>`).join('')}
   <h3 style="margin:14px 0 4px">Receitas</h3>${S.categories.filter(c=>c.kind==='receita').map(c=>`<div class="row click" data-editcat="${esc(c.id)}"><div class="dot" style="background:${esc(c.color)}">${esc(c.name[0])}</div><div class="ttl">${esc(c.name)}</div><div></div></div>`).join('')}</div>
+  ${planCard()}
   <div class="card" style="margin-top:18px" id="seccard"></div>
   <div class="card" style="margin-top:18px"><h2>Seus dados</h2><p class="small muted">${store.mode!=='cloud'?'Salvos só neste aparelho. Faça backups.':store.kind==='claude'?'Salvos na sua conta Claude, só você vê. Uma cópia fica neste aparelho.':'Salvos na sua conta'+(store.email?' ('+esc(store.email)+')':'')+'. Uma cópia fica neste aparelho.'}</p>
   <div class="acts" style="justify-content:flex-start"><button class="btn sm ghost" data-act="import">Importar extrato</button><button class="btn sm ghost" data-act="export">Exportar relatório</button><button class="btn sm ghost" data-act="backup">Copiar backup</button><button class="btn sm ghost" data-act="restore">Restaurar backup</button><button class="btn sm danger" data-act="reset">Zerar dados</button>${store.kind==='site'&&store.uid?'<button class="btn sm ghost" data-act="logout">Sair</button>':''}${installEvt?'<button class="btn sm" data-act="install">Instalar app</button>':''}</div></div></div>`;
@@ -378,7 +431,8 @@ function vIA(){
   const avail=aiReady();
   return `<div class="wrap page" style="max-width:820px"><div class="ptitle"><h1>Assistente</h1>${V.chat.length?'<button class="lnk" data-act="clearchat">Nova conversa</button>':''}</div>
   ${!avail?`<div class="card small">${store.kind==='site'?'O assistente ainda não está ligado neste site: falta configurar a chave da API do Claude no servidor.':'O assistente funciona com o app aberto dentro do Claude.'}</div>`:''}
-  <div class="chat">${V.chat.length?'':`<div class="msg a"><p>Oi, Murilo. Eu vejo suas contas, lançamentos e fixos. Pergunte o que quiser ou me diga um gasto que eu preparo o lançamento para você confirmar.</p></div>`}
+  ${avail&&store.kind==='site'&&!isPremium()?`<div class="quota small"><span>Plano Grátis: <b>${Number(store.aiLeft)||0} de ${Number(store.aiLimit)||0}</b> perguntas restantes este mês</span><button class="lnk" data-act="upgrade">Sem limite no Premium</button></div>`:''}
+  <div class="chat">${V.chat.length?'':`<div class="msg a"><p>Oi! Eu vejo suas contas, lançamentos e fixos. Pergunte o que quiser ou me diga um gasto que eu preparo o lançamento para você confirmar.</p></div>`}
   ${V.chat.map((c,i)=>c.role==='user'?`<div class="msg u">${esc(c.content)}</div>`:`<div class="msg a">${mdLite(c.content||'…')}${(c.drafts||[]).map((d,j)=>draftCard(d,i,j)).join('')}</div>`).join('')}
   ${V.busy&&!(V.chat.at(-1)?.role==='assistant')?'<div class="msg a">Pensando…</div>':''}<div id="chatend"></div></div>
   ${V.chat.length?'':`<div class="chips" style="margin-top:14px">${sugg.map(s=>`<button class="chip" data-ask="${esc(s)}">${esc(s)}</button>`).join('')}</div>`}
@@ -508,7 +562,7 @@ function alertCfgSheet(){
 }
 // Arquivo de agenda (.ics): cada fixo vira um evento mensal com alarme na véspera.
 function icsFile(){
-  const stamp=new Date().toISOString().replace(/[-:]/g,'').slice(0,15)+'Z';const L=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Gestor Financeiro//PT-BR','CALSCALE:GREGORIAN','X-WR-CALNAME:Contas a pagar'];
+  const stamp=new Date().toISOString().replace(/[-:]/g,'').slice(0,15)+'Z';const L=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Rumo//PT-BR','CALSCALE:GREGORIAN','X-WR-CALNAME:Contas a pagar'];
   const txt=s=>String(s).replace(/[\\;,]/g,m=>'\\'+m).replace(/\n/g,' ');
   const ev=(id,title,desc,day,start)=>{const m=start&&start>CUR?start:CUR;const d=Math.min(day,28);L.push('BEGIN:VEVENT','UID:'+id+'@gestor-financeiro','DTSTAMP:'+stamp,`DTSTART;VALUE=DATE:${m.replace('-','')}${pad(d)}`,`RRULE:FREQ=MONTHLY;BYMONTHDAY=${day>28?-1:day}`,'SUMMARY:'+txt(title),'DESCRIPTION:'+txt(desc),'TRANSP:TRANSPARENT','BEGIN:VALARM','ACTION:DISPLAY','DESCRIPTION:'+txt(title),'TRIGGER:-PT15H','END:VALARM','END:VEVENT')};
   let n=0;for(const r of S.recurring){if(!r.active||r.type==='receita')continue;ev('rec-'+r.id,`${r.desc} ${fmt(r.amount)}`,`Pagar ${r.desc} (${route(r)}). Depois toque em Paguei no app.`,r.day,r.start);n++}
@@ -757,7 +811,7 @@ async function aiRead(text,image){
     }
     if(!d||!d.amount)throw new Error('vazio');
     txForm(d);toast('Confira e salve');
-  }catch(e){txForm({desc:text?text.slice(0,60):''});toast(e?.code==='not_granted'?'Permissão da IA negada':'Não consegui ler. Complete o lançamento.')}
+  }catch(e){if(e?.code==='upgrade')return;txForm({desc:text?text.slice(0,60):''});toast(e?.code==='not_granted'?'Permissão da IA negada':'Não consegui ler. Complete o lançamento.')}
 }
 function pasteSheet(prefill){
   sheet(`<h2>Colar aviso do banco</h2><form id="pastef"><p class="small muted" style="margin-top:0">Copie a notificação do banco ou o texto do comprovante do Pix e cole aqui.${store.kind==='site'?' No Android, também dá para compartilhar o aviso ou o print direto para o app.':''}</p>
@@ -820,7 +874,7 @@ function weeklyCard(){
 async function weeklyAI(auto){
   if(!aiReady()||store.weeklyBusy)return;store.weeklyBusy=true;if(!auto)toast('Preparando o resumo…');
   const k=weekStats();const data={hoje:TODAY,semana:{gastou:+k.w.toFixed(2),semana_anterior:+k.pw.toFixed(2),maiores:k.top},mes:monthReport(CUR),pode_gastar_ate_fim_do_mes:+k.free.toFixed(2),por_dia:+k.perDay.toFixed(2),dias_restantes:k.daysLeft,vencimentos:alerts().map(x=>({nome:x.name,vence:x.due,valor:x.amount})),metas:aiTools([])[5].execute()};
-  const prompt=`Escreva o resumo semanal das finanças do Murilo, em português do Brasil, em no máximo 4 linhas curtas com marcadores: onde mais gastou na semana, comparação com a semana anterior, quanto ainda pode gastar até o fim do mês (por dia) e um conselho prático. Use só estes dados, valores em R$:\n${JSON.stringify(data)}`;
+  const prompt=`Escreva o resumo semanal das finanças do usuário, em português do Brasil, em no máximo 4 linhas curtas com marcadores: onde mais gastou na semana, comparação com a semana anterior, quanto ainda pode gastar até o fim do mês (por dia) e um conselho prático. Use só estes dados, valores em R$:\n${JSON.stringify(data)}`;
   try{
     let text='';
     if(store.kind==='site'){text=await siteLoop([{role:'user',content:prompt+'\nNão use ferramentas.'}],[])}
@@ -830,7 +884,7 @@ async function weeklyAI(auto){
   store.weeklyBusy=false;
 }
 function maybeWeekly(){ // no site, gera sozinho uma vez por semana ao abrir
-  if(store.kind!=='site'||!S||!aiReady())return;const ws=S.settings?.weekly;if(ws&&daysTo(ws.date)>-7)return;weeklyAI(true);
+  if(store.kind!=='site'||!S||!aiReady()||!isPremium())return;const ws=S.settings?.weekly;if(ws&&daysTo(ws.date)>-7)return;weeklyAI(true);
 }
 
 /* ---------- começo guiado ---------- */
@@ -890,7 +944,7 @@ const b64u=buf=>btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g,
 const unb64u=s=>Uint8Array.from(atob(s.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0));
 async function bioAvailable(){try{return store.kind!=='claude'&&!!window.PublicKeyCredential&&await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable()}catch(e){return false}}
 async function enableLock(){
-  try{const cred=await navigator.credentials.create({publicKey:{challenge:crypto.getRandomValues(new Uint8Array(32)),rp:{name:'Gestor Financeiro',id:location.hostname},user:{id:crypto.getRandomValues(new Uint8Array(16)),name:store.email||'gestor',displayName:'Gestor Financeiro'},pubKeyCredParams:[{type:'public-key',alg:-7},{type:'public-key',alg:-257}],authenticatorSelection:{authenticatorAttachment:'platform',userVerification:'required',residentKey:'preferred'},timeout:60000}});
+  try{const cred=await navigator.credentials.create({publicKey:{challenge:crypto.getRandomValues(new Uint8Array(32)),rp:{name:BRAND,id:location.hostname},user:{id:crypto.getRandomValues(new Uint8Array(16)),name:store.email||'gestor',displayName:'Gestor Financeiro'},pubKeyCredParams:[{type:'public-key',alg:-7},{type:'public-key',alg:-257}],authenticatorSelection:{authenticatorAttachment:'platform',userVerification:'required',residentKey:'preferred'},timeout:60000}});
     localStorage.setItem(LKEY,b64u(cred.rawId));toast('Pronto: o app vai pedir sua digital ou rosto ao abrir');render()}
   catch(e){toast('Não foi ativado')}
 }
@@ -899,7 +953,7 @@ async function unlock(){
   try{await navigator.credentials.get({publicKey:{challenge:crypto.getRandomValues(new Uint8Array(32)),allowCredentials:[{type:'public-key',id:unb64u(lockId())}],userVerification:'required',timeout:60000,rpId:location.hostname}});store.locked=false;render();setTimeout(handleShare,50)}
   catch(e){toast('Não reconheceu. Tente de novo.')}
 }
-function lockView(){return `<div class="welcome lock"><div class="lockic">${ic.lock}</div><h1>Gestor Financeiro</h1><p class="muted">Use sua digital ou rosto para abrir.</p><button class="btn" data-act="unlock">Desbloquear</button>
+function lockView(){return `<div class="welcome lock"><div class="lockic">${ic.lock}</div><h1>${BRAND}</h1><p class="muted">Use sua digital ou rosto para abrir.</p><button class="btn" data-act="unlock">Desbloquear</button>
   <p class="small muted" style="margin-top:28px">Não funcionou? <button class="lnk" data-act="lock-reset">Entrar de novo pelo e-mail</button></p></div>`}
 let hiddenAt=0;
 document.addEventListener('visibilitychange',()=>{if(document.hidden)hiddenAt=Date.now();else if(lockId()&&store.kind!=='claude'&&hiddenAt&&Date.now()-hiddenAt>120000){store.locked=true;closeSheet();render()}});
@@ -921,8 +975,9 @@ async function siteLoop(msgs,drafts,onText){
   const tools=aiTools(drafts);const {data}=await store.sb.auth.getSession();const token=data.session?.access_token;
   for(let i=0;i<8;i++){
     const r=await fetch('/api/ai',{method:'POST',headers:{'content-type':'application/json',authorization:'Bearer '+token},body:JSON.stringify({messages:msgs,context:ctx()+' Mês aberto na tela: '+V.month+'.'})});
+    if(r.status===402){store.aiLeft=0;upgradeSheet('ia');const e=new Error('upgrade');e.code='upgrade';throw e}
     if(!r.ok){const e=new Error('http');e.code=r.status===429?'rate_limited':r.status===401||r.status===403?'not_granted':'error';throw e}
-    const m=await r.json();msgs.push({role:'assistant',content:m.content});
+    const m=await r.json();if(m.ai_left!=null)store.aiLeft=m.ai_left;msgs.push({role:'assistant',content:m.content});
     const text=m.content.filter(b=>b.type==='text').map(b=>b.text).join('\n\n');if(text&&onText)onText(text);
     const uses=m.content.filter(b=>b.type==='tool_use');
     if(m.stop_reason!=='tool_use'||!uses.length)return text;
@@ -936,7 +991,7 @@ async function quickAdd(text){
     if(!aiReady()){txForm({desc:text});return toast('IA indisponível. Complete o lançamento.')}
     toast('Entendendo…');const drafts=[];
     try{await siteLoop([{role:'user',content:'Registre este lançamento usando a ferramenta propor_lancamento, sem fazer perguntas: '+text}],drafts);txForm(drafts[0]||{desc:text})}
-    catch(e){txForm({desc:text});toast('Não entendi, complete o lançamento')}
+    catch(e){if(e.code==='upgrade')return;txForm({desc:text});toast('Não entendi, complete o lançamento')}
     return;
   }
   return quickAddClaude(text);
@@ -973,7 +1028,7 @@ async function ask(q){
     if(!aiReady()){msg.content='O assistente ainda não está configurado neste site.';V.chat.push(msg);V.busy=false;return render()}
     V.chat.push(msg);render();
     try{const text=await siteLoop(V.api,drafts,t=>{msg.content=t});msg.content=text||(drafts.length?'Preparei o lançamento abaixo para você conferir.':'Pronto.')}
-    catch(e){V.api.pop();msg.content=e.code==='rate_limited'?'Muitas perguntas seguidas. Tente de novo em instantes.':e.code==='not_granted'?'Sua sessão expirou. Entre de novo.':'Não consegui responder agora. Tente de novo.'}
+    catch(e){V.api.pop();msg.content=e.code==='upgrade'?'Suas perguntas grátis deste mês acabaram. Com o Premium o assistente não tem limite.':e.code==='rate_limited'?'Muitas perguntas seguidas. Tente de novo em instantes.':e.code==='not_granted'?'Sua sessão expirou. Entre de novo.':'Não consegui responder agora. Tente de novo.'}
     if(V.api.length>40)V.api=V.api.slice(-30).filter((m,i,a)=>!(i===0&&m.role!=='user'));
     V.busy=false;return render();
   }
@@ -981,7 +1036,7 @@ async function ask(q){
   if(!sample){V.chat.push({role:'assistant',content:'O assistente só funciona com o app aberto dentro do Claude por enquanto.'});V.busy=false;return render()}
   const lim=await (sample.limits?sample.limits().catch(()=>({})):{});
   const drafts=[];const msg={role:'assistant',content:'',drafts};
-  const sys=`Você é o assistente financeiro dentro do app pessoal "Gestor Financeiro" do Murilo. Responda em português do Brasil, direto e curto (até 8 linhas), com valores em R$. Use as ferramentas para consultar os dados reais antes de responder; nunca invente números. Para registrar algo, use propor_lancamento: você não salva sozinho, o usuário confirma. ${ctx()} Mês aberto na tela: ${V.month}.`;
+  const sys=`Você é o assistente financeiro dentro do app de finanças "Rumo". Responda em português do Brasil, direto e curto (até 8 linhas), com valores em R$. Use as ferramentas para consultar os dados reais antes de responder; nunca invente números. Para registrar algo, use propor_lancamento: você não salva sozinho, o usuário confirma. ${ctx()} Mês aberto na tela: ${V.month}.`;
   const hist=V.chat.slice(0,-1).slice(-8).map(c=>({role:c.role,content:c.content||'(rascunho)'}));
   const useTools=!!lim.tools;
   const extra=useTools?'':`\nDados: ${JSON.stringify({mes:monthReport(V.month),anterior:monthReport(addM(V.month,-1)),saldos:aiTools([])[2].execute()})}`;
@@ -1049,12 +1104,15 @@ document.addEventListener('click',e=>{
     case 'lock-off':return disableLock();
     case 'unlock':return unlock();
     case 'lock-reset':try{localStorage.removeItem(LKEY)}catch(e){}store.locked=false;S=null;try{localStorage.removeItem(LS)}catch(e){}store.sb?.auth.signOut();store.needLogin=!!store.sb;return render();
-    case 'newgoal':return goalForm({});
-    case 'newgoal-emerg':return goalForm({name:'Reserva de emergência',target:Math.round(avgMonthlyExp()*6/100)*100||'',deadline:addM(CUR,11)});
+    case 'newgoal':if(needPremium('metas'))return;return goalForm({});
+    case 'newgoal-emerg':if(needPremium('metas'))return;return goalForm({name:'Reserva de emergência',target:Math.round(avgMonthlyExp()*6/100)*100||'',deadline:addM(CUR,11)});
     case 'alertcfg':return alertCfgSheet();
     case 'ics':{const {n,text}=icsFile();if(!n)return toast('Cadastre gastos fixos ou o vencimento do cartão primeiro');saveFile('contas-a-pagar.ics',text,'text/calendar;charset=utf-8');return toast('Abra o arquivo baixado para adicionar à agenda')}
-    case 'import':return importSheet();
-    case 'export':return exportSheet();
+    case 'import':if(needPremium('importar'))return;return importSheet();
+    case 'export':if(needPremium('relatorio'))return;return exportSheet();
+    case 'upgrade':return upgradeSheet(null);
+    case 'cancel-sub':return cancelSub();
+    case 'checkout':return checkout(d.period);
     case 'close':return closeSheet();
     case 'clearchat':V.chat=[];V.api=[];return render();
     case 'logout':S=null;try{localStorage.removeItem(LS)}catch(e){}store.sb?.auth.signOut();return;
@@ -1075,7 +1133,7 @@ document.addEventListener('submit',e=>{
   if(fid==='impf'){readImport(f).catch(()=>toast('Não consegui ler esse arquivo'));return}
   if(fid==='impok')return doImport();
   if(fid==='expf'){const p=new FormData(f).get('p');const kind=e.submitter?.value||'rel';doExport(p,kind);return}
-  if(fid==='loginf'){const email=String(new FormData(f).get('email')||'').trim();const msg=$('#loginmsg');msg.textContent='Enviando…';store.sb.auth.signInWithOtp({email,options:{emailRedirectTo:location.origin}}).then(({error})=>{msg.textContent=error?'Não deu certo: '+error.message:'Pronto. Abra o link que chegou no seu e-mail neste aparelho.'});return}
+  if(fid==='loginf'){const email=String(new FormData(f).get('email')||'').trim();const msg=$('#loginmsg');msg.textContent='Enviando…';store.sb.auth.signInWithOtp({email,options:{emailRedirectTo:location.origin+'/app'}}).then(({error})=>{msg.textContent=error?'Não deu certo: '+error.message:'Pronto. Abra o link que chegou no seu e-mail neste aparelho.'});return}
   if(fid==='quick'){const v=$('#quickin').value.trim();if(v)quickAdd(v);else txForm({});return}
   if(fid==='chatf'){const v=$('#chatq').value;return ask(v)}
   if(fid==='acctf'){const g=k=>new FormData(f).get(k)??'';const type=g('type');let ini=parseBR(g('initial')||0)||0;if(type==='cartao')ini=-Math.abs(ini);const a={id:g('id')||uid(),name:String(g('name')).trim()||'Conta',type,initial:ini,limit:type==='cartao'?parseBR(g('limit'))||0:undefined,dueDay:type==='cartao'?Number(g('dueDay'))||undefined:undefined};const i=S.accounts.findIndex(x=>x.id===a.id);a.color=i>=0?S.accounts[i].color:PALETTE[S.accounts.length%PALETTE.length];if(i>=0)S.accounts[i]=a;else S.accounts.push(a);touch([],true);closeSheet();render();return}

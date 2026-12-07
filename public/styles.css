@@ -1,4 +1,5 @@
-/* VOICE work: a personal money tool, calm and exact
+/* BRAND Rumo: a rota do dinheiro, ponto verde (origem) ligado ao ponto magenta (destino). Ver DESIGN.md.
+   VOICE work: a personal money tool, calm and exact
    IDEA a bank statement that always shows where each real came from and where it went
    PICTURE the six-month inflow/outflow chart inside the navy band, beside the balance
    COLOUR white ground, oxford navy band, green for money in, magenta for money out, blue for transfers
@@ -25,6 +26,9 @@ button{cursor:pointer}
 .nav button[aria-current=true]{color:var(--ink);font-weight:700}
 .nav button[aria-current=true] svg{color:var(--out)}
 .brand{display:none}
+.logo{width:28px;height:28px;flex:none;display:block}
+.wordmark{display:inline-flex;align-items:center;gap:10px;font-family:"Red Hat Display",system-ui,sans-serif;font-weight:800;font-size:22px;letter-spacing:-.03em;color:var(--ink);text-decoration:none;margin-bottom:28px}
+.wordmark .logo{width:36px;height:36px}
 main{padding-bottom:calc(140px + env(safe-area-inset-bottom,0px))}
 .wrap{max-width:1180px;margin:0 auto;padding-left:max(4vw,16px,env(safe-area-inset-left,0px));padding-right:max(4vw,16px,env(safe-area-inset-right,0px))}
 .band{background:var(--navy2);color:#fff;padding-block:20px 24px;margin-top:calc(-1*env(safe-area-inset-top,0px));padding-top:calc(env(safe-area-inset-top,0px) + 18px)}
@@ -51,7 +55,7 @@ main{padding-bottom:calc(140px + env(safe-area-inset-bottom,0px))}
 .sk{position:relative;height:300px;margin-bottom:6px}
 .sk>svg{position:absolute;inset:0;width:100%;height:100%}
 .sk text{paint-order:stroke;stroke:var(--panel);stroke-width:4px;fill:var(--ink);font-size:13px}
-.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:18px;box-shadow:0 1px 2px rgba(15,24,48,.04),0 4px 16px -8px rgba(15,24,48,.08)}
 .card>h2,.card>header{margin-bottom:12px}
 .card header{display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap}
 .lnk{background:none;border:0;color:var(--tr);font-weight:700;padding:4px 0}
@@ -174,12 +178,29 @@ details summary{padding:4px 0;margin-bottom:8px}
 .secrow{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 0;border-top:1px solid var(--line)}
 .secrow:first-of-type{border-top:0}
 .secrow .btn{flex:none}
+.login h1{font-size:clamp(30px,6vw,42px)}
+.login form{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:18px;margin-top:20px}
+.login form .btn{width:100%}
+.legal{margin-top:20px}.legal a{color:var(--tr)}
+:focus-visible{outline:3px solid var(--tr);outline-offset:2px}
+.quota{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;background:var(--soft);border-radius:12px;padding:10px 14px;margin-bottom:14px}
+.plan.prem{border-color:color-mix(in srgb,var(--in) 40%,var(--line))}
+.upgh{display:flex;gap:14px;align-items:center;margin-bottom:6px}.upgh .logo{width:48px;height:48px}.upgh h2{margin:0}.upgh p{margin:4px 0 0}
+.checks{list-style:none;padding:0;margin:14px 0;display:grid;gap:8px}
+.checks li{padding-left:28px;position:relative}
+.checks li:before{content:"";position:absolute;left:2px;top:.35em;width:16px;height:16px;border-radius:50%;background:color-mix(in srgb,var(--in) 18%,transparent) no-repeat center/10px url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2 6.5l2.5 2.5L10 3.5' stroke='%230a8f5a' stroke-width='2' fill='none' stroke-linecap='round'/%3E%3C/svg%3E")}
+.prices{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:16px 0 10px}
+.price{border:2px solid var(--line);background:var(--panel);border-radius:14px;padding:14px;display:grid;gap:4px;justify-items:start;text-align:left}
+.price:first-child{border-color:var(--out)}
+.price b{font-family:"Red Hat Display";font-size:24px;letter-spacing:-.02em}.price b small{font-size:14px;font-weight:600;color:var(--muted)}
+.price:hover{border-color:var(--ink)}
+@media(max-width:420px){.prices{grid-template-columns:1fr}}
 @media(min-width:900px){
 .app{display:grid;grid-template-columns:220px minmax(0,1fr)}
 .nav{position:sticky;top:0;height:100svh;display:flex;flex-direction:column;border-top:0;border-right:1px solid var(--line);padding:20px 12px;gap:4px;justify-content:flex-start}
 .nav button{grid-template-columns:24px 1fr;justify-items:start;align-items:center;gap:12px;font-size:15px;padding:10px 12px;border-radius:10px;min-height:44px;text-align:left}
-.nav button[aria-current=true]{background:var(--soft)}
-.brand{display:block;font-family:"Red Hat Display";font-weight:800;font-size:20px;padding:4px 12px 18px}
+.nav button[aria-current=true]{background:var(--soft);box-shadow:inset 3px 0 0 var(--out)}
+.brand{display:flex;align-items:center;gap:10px;font-family:"Red Hat Display";font-weight:800;font-size:21px;letter-spacing:-.03em;padding:4px 12px 22px}
 main{padding-bottom:60px}
 .fab{bottom:28px;right:28px}
 .bandgrid{grid-template-columns:minmax(0,5fr) minmax(0,6fr);align-items:stretch}

@@ -13,3 +13,26 @@ alter table public.user_data enable row level security;
 drop policy if exists "dono le e escreve" on public.user_data;
 create policy "dono le e escreve" on public.user_data
   for all using (auth.uid() = user_id) with check (auth.uid() = user_id);
+
+-- Planos (Grátis / Premium) e uso da IA. Só o servidor altera (com a chave service_role);
+-- cada pessoa pode apenas ler o próprio plano.
+create table if not exists public.profiles (
+  user_id uuid primary key references auth.users (id) on delete cascade,
+  plan text not null default 'free' check (plan in ('free', 'premium')),
+  premium_until timestamptz,          -- até quando o Premium vale (null = sem data)
+  ai_month text,                      -- 'AAAA-MM' do contador abaixo
+  ai_used integer not null default 0, -- perguntas à IA no mês (plano Grátis)
+  billing_customer text,              -- id do pagador no provedor de pagamento
+  billing_subscription text,          -- id da assinatura no provedor de pagamento
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+alter table public.profiles enable row level security;
+
+drop policy if exists "dono le o proprio plano" on public.profiles;
+create policy "dono le o proprio plano" on public.profiles
+  for select using (auth.uid() = user_id);
+
+-- Evita contar duas vezes o mesmo pagamento avisado pelo Mercado Pago.
+alter table public.profiles add column if not exists last_payment_id text;

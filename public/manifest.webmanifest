@@ -1,15 +1,20 @@
 {
-  "name": "Gestor Financeiro",
-  "short_name": "Finanças",
-  "description": "Controle pessoal de finanças com origem e destino de cada valor.",
+  "name": "Rumo · Finanças",
+  "short_name": "Rumo",
+  "description": "Seu dinheiro com origem e destino: contas, cartões, gastos fixos e assistente com IA.",
   "lang": "pt-BR",
-  "start_url": "/",
+  "start_url": "/app",
   "scope": "/",
   "display": "standalone",
   "orientation": "portrait",
   "background_color": "#0b1f4b",
   "theme_color": "#0b1f4b",
   "icons": [
+    {
+      "src": "/brand/logo.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    },
     {
       "src": "/icons/icon-192.png",
       "sizes": "192x192",
@@ -49,7 +54,7 @@
     {
       "name": "Lançar",
       "short_name": "Lançar",
-      "url": "/?acao=lancar",
+      "url": "/app?acao=lancar",
       "icons": [
         {
           "src": "/icons/icon-192.png",
@@ -57,5 +62,6 @@
         }
       ]
     }
-  ]
+  ],
+  "id": "/app"
 }
