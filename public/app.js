@@ -118,7 +118,7 @@ async function initSite(){
   const start=async session=>{
     if(!session){store.needLogin=true;render();return}
     if(store.uid===session.user.id)return;
-    store.needLogin=false;store.uid=session.user.id;store.email=session.user.email;loadPlan();
+    store.needLogin=false;store.uid=session.user.id;store.email=session.user.email;loadPlan().then(afterPayment);
     const uid=session.user.id;
     await loadFrom({
       put:async(k,v)=>{const {error}=await sb.from('user_data').upsert({user_id:uid,key:k,value:v,updated_at:new Date().toISOString()});if(error)throw error},
@@ -146,28 +146,42 @@ function needPremium(feat){if(isPremium())return false;upgradeSheet(feat);return
 async function authHeader(){const {data}=await store.sb.auth.getSession();return {authorization:'Bearer '+(data.session?.access_token||'')}}
 async function loadPlan(){
   try{const r=await fetch('/api/me',{headers:await authHeader()});if(!r.ok)return;const m=await r.json();
-    Object.assign(store,{billing:!!m.billing,plan:m.plan||'free',until:m.until||null,aiLeft:m.aiLeft,aiLimit:m.aiLimit,portal:!!m.portal});render()}catch(e){}
+    Object.assign(store,{billing:!!m.billing,plan:m.plan||'free',until:m.until||null,aiLeft:m.aiLeft,aiLimit:m.aiLimit,renews:!!m.renews});render();return m}catch(e){}
 }
 function upgradeSheet(feat){
   sheet(`<div class="upg"><div class="upgh">${LOGO}<div><h2>${BRAND} Premium</h2>${feat&&FEAT_WHY[feat]?`<p class="muted small">${esc(FEAT_WHY[feat])}</p>`:''}</div></div>
   <ul class="checks">${Object.values(PREMIUM_FEATS).map(t=>`<li>${esc(t)}</li>`).join('')}<li>Tudo do plano Grátis: contas, cartões, fixos, orçamento e Caminho do dinheiro</li></ul>
-  <div class="prices"><button class="price" data-act="checkout" data-period="ano"><span class="tag ok">Mais escolhido</span><b>${PRICE.ano}<small>/ano</small></b><span class="muted small">equivale a ${PRICE.anoMes} por mês</span></button>
-  <button class="price" data-act="checkout" data-period="mes"><b>${PRICE.mes}<small>/mês</small></b><span class="muted small">cancele quando quiser</span></button></div>
-  <p class="small muted">Pagamento seguro por Pix ou cartão. Seus dados continuam seus no plano Grátis, sempre.</p>
+  <div class="prices"><button class="price" data-act="checkout" data-period="ano"><span class="tag ok">Mais escolhido</span><b>${PRICE.ano}<small>/ano</small></b><span class="muted small">Pix ou cartão, pagamento único por 12 meses (sai ${PRICE.anoMes} por mês)</span></button>
+  <button class="price" data-act="checkout" data-period="mes"><b>${PRICE.mes}<small>/mês</small></b><span class="muted small">no cartão, renova todo mês, cancele quando quiser</span></button></div>
+  <p class="small muted">Pagamento seguro pelo Mercado Pago. Seus dados continuam seus no plano Grátis, sempre.</p>
   <div class="acts"><span></span><button class="btn ghost" data-act="close">Agora não</button></div></div>`)
 }
 async function checkout(period){
   toast('Abrindo o pagamento…');
   try{const r=await fetch('/api/checkout',{method:'POST',headers:{'content-type':'application/json',...await authHeader()},body:JSON.stringify({period})});
     const m=await r.json().catch(()=>({}));if(r.ok&&m.url){location.href=m.url;return}
-    toast(r.status===501?'A assinatura abre em breve':'Não consegui abrir o pagamento. Tente de novo.')}catch(e){toast('Sem conexão. Tente de novo.')}
+    toast(r.status===501?'A assinatura abre em breve':r.status===409?'Sua assinatura mensal já está ativa':'Não consegui abrir o pagamento. Tente de novo.')}catch(e){toast('Sem conexão. Tente de novo.')}
+}
+// Volta do Mercado Pago: o aviso de pagamento pode levar alguns segundos para chegar
+async function afterPayment(){
+  const m=location.search.match(/[?&]assinatura=(ok|pendente|erro)/);if(!m)return;history.replaceState(null,'',location.pathname);
+  if(m[1]==='erro')return toast('O pagamento não foi concluído. Tente de novo quando quiser.');
+  if(m[1]==='pendente')return toast('Pagamento em análise. O Premium libera assim que for aprovado.');
+  toast('Pagamento recebido. Liberando o Premium…');
+  for(const w of [2000,4000,8000,15000]){await new Promise(r=>setTimeout(r,w));const p=await loadPlan();if(p?.plan==='premium'){toast('Premium liberado. Aproveite!');return}}
+  toast('O Premium aparece em instantes. Se demorar, abra o app de novo.');
+}
+function cancelSub(){
+  confirmSheet('Cancelar a renovação?','O Premium continua até o fim do mês já pago e depois sua conta volta ao plano Grátis, com todos os dados.','Cancelar renovação',async()=>{
+    try{const r=await fetch('/api/cancel',{method:'POST',headers:await authHeader()});if(!r.ok)throw 0;store.renews=false;toast('Renovação cancelada');render()}catch(e){toast('Não consegui cancelar agora. Tente de novo.')}
+  });
 }
 function planCard(){
   if(store.kind!=='site'||!store.billing)return '';
   const prem=store.plan==='premium';
   return `<div class="card plan${prem?' prem':''}" style="margin-top:18px"><header><h2>Seu plano: ${prem?'Premium':'Grátis'}</h2>${prem?'<span class="tag ok">Ativo</span>':''}</header>
   <p class="small muted" style="margin-top:0">${prem?(store.until?'Renova ou vence em '+esc(new Date(store.until).toLocaleDateString('pt-BR'))+'.':'Todos os recursos liberados.'):`Assistente com IA: ${Number(store.aiLeft)||0} de ${Number(store.aiLimit)||0} perguntas grátis restantes este mês.`}</p>
-  ${prem?'':`<button class="btn" data-act="upgrade">Conhecer o Premium</button>`}</div>`
+  ${prem?(store.renews?`<p class="small muted">Assinatura mensal no cartão.</p><button class="btn sm ghost" data-act="cancel-sub">Cancelar renovação</button>`:(store.until?`<button class="btn sm ghost" data-act="checkout" data-period="ano">Renovar por mais 12 meses</button>`:'')):`<button class="btn" data-act="upgrade">Conhecer o Premium</button>`}</div>`
 }
 
 /* ---------- demo ---------- */
@@ -1097,6 +1111,7 @@ document.addEventListener('click',e=>{
     case 'import':if(needPremium('importar'))return;return importSheet();
     case 'export':if(needPremium('relatorio'))return;return exportSheet();
     case 'upgrade':return upgradeSheet(null);
+    case 'cancel-sub':return cancelSub();
     case 'checkout':return checkout(d.period);
     case 'close':return closeSheet();
     case 'clearchat':V.chat=[];V.api=[];return render();

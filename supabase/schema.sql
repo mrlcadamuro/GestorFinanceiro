@@ -33,3 +33,6 @@ alter table public.profiles enable row level security;
 drop policy if exists "dono le o proprio plano" on public.profiles;
 create policy "dono le o proprio plano" on public.profiles
   for select using (auth.uid() = user_id);
+
+-- Evita contar duas vezes o mesmo pagamento avisado pelo Mercado Pago.
+alter table public.profiles add column if not exists last_payment_id text;

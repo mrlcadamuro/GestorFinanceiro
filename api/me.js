@@ -15,6 +15,7 @@ export default async function handler(req, res) {
       until: prem ? p.premium_until || null : null,
       aiLeft: prem ? null : aiLeft(p),
       aiLimit: FREE_AI,
+      renews: prem && Boolean(p.billing_subscription), // assinatura mensal ativa (pode cancelar)
     });
   } catch (e) {
     return res.status(200).json({ billing: false, plan: 'premium' }); // nunca trava o app por falha no plano

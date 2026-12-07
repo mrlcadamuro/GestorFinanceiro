@@ -29,7 +29,7 @@ App de finanças pessoais, em português, que funciona como site e pode ser inst
 | `public/termos.html`, `privacidade.html` | Modelos de Termos de uso e Política de privacidade (preencha os campos entre colchetes). |
 | `public/app/`, `app.js`, `styles.css` | O app em si (mais ícones, manifest e service worker). Não precisa de build. |
 | `api/me.js` | Diz ao app o plano da pessoa (Grátis ou Premium) e quantas perguntas à IA ainda restam. |
-| `api/checkout.js` | Abre o pagamento do Premium (provedor ainda a ligar). |
+| `api/checkout.js`, `api/mp-webhook.js`, `api/cancel.js` | Cobrança pelo Mercado Pago: abre o pagamento, recebe o aviso de pago e cancela a renovação. |
 | `api/config.js` | Entrega ao navegador o endereço do Supabase e a chave pública dele. |
 | `api/ai.js` | Conversa com o Claude. A chave da API fica só no servidor, só usuários logados usam, e no plano Grátis há um limite de perguntas por mês. |
 | `supabase/schema.sql` | Tabelas dos dados de cada pessoa e dos planos, com regra para cada um ver só o que é seu. |
@@ -60,6 +60,8 @@ Sem Supabase configurado, o app funciona igual, salvando só no aparelho.
 | `ANTHROPIC_API_KEY` | sua chave da API do Claude |
 | `SUPABASE_SERVICE_ROLE_KEY` | chave service_role do Supabase (liga os planos; **nunca** coloque no navegador) |
 | `PREMIUM_EMAILS` | seu e-mail (você usa tudo de graça); separe vários por vírgula |
+| `MP_ACCESS_TOKEN` | Access Token do Mercado Pago (liga a cobrança; veja abaixo) |
+| `SITE_URL` | opcional: endereço do site, ex. `https://rumo.com.br` (padrão: o endereço acessado) |
 | `FREE_AI_PER_MONTH` | perguntas grátis à IA por mês no plano Grátis (padrão 5) |
 
 Sem `SUPABASE_SERVICE_ROLE_KEY`, o site funciona como uso pessoal: tudo liberado, sem planos. Para continuar só para você, use também `ALLOWED_EMAILS` com o seu e-mail (só ele poderá usar a IA).
@@ -78,8 +80,21 @@ Na versão do Claude, vá em **Contas > Copiar backup**. No site, já logado, v�
 Os arquivos de `public/` são servidos como estão. Para testar as rotas `api/` localmente, use `npx vercel dev`.
 Para atualizar a versão do Claude: `npm run build:claude` gera `dist/claude.html`.
 
+## Cobrança (Mercado Pago)
+Dois jeitos de assinar o Premium:
+- **Anual**: pagamento único por Pix ou cartão (até 12x), libera 12 meses. Ao pagar de novo, soma mais 12 meses.
+- **Mensal**: assinatura no cartão que renova sozinha. A pessoa cancela em Contas > Seu plano e continua Premium até o fim do mês pago.
+
+Para ligar:
+1. Crie uma conta vendedor em https://www.mercadopago.com.br e, em **Suas integrações**, crie uma aplicação (produto: pagamentos online / assinaturas).
+2. Copie o **Access Token de produção** e coloque na Vercel como `MP_ACCESS_TOKEN`. (Para testar antes, use o de teste e contas de teste.)
+3. Na mesma aplicação, em **Webhooks**, cadastre `https://SEU-ENDERECO/api/mp-webhook` e marque **Pagamentos** e **Planos e assinaturas**.
+4. Rode de novo o `supabase/schema.sql` (cria a tabela de planos) e confira `SUPABASE_SERVICE_ROLE_KEY` na Vercel.
+5. Opcional: `PRICE_MONTH` e `PRICE_YEAR` (padrão 14.90 e 119). Se mudar, troque também em `public/index.html` e em `PRICE` no `app.js`.
+
+O aviso do Mercado Pago nunca é aceito como veio: o servidor busca o pagamento ou a assinatura direto na API antes de mudar o plano.
+
 ## Antes de vender
-1. **Cobrança**: ligar o provedor de pagamento em `api/checkout.js` (com aviso de pagamento que muda o plano em `profiles`).
 2. **Domínio próprio** na Vercel (ex.: `rumo...com.br`) e o mesmo endereço no Supabase.
 3. **Termos e privacidade**: preencher os campos entre colchetes em `public/termos.html` e `public/privacidade.html` e revisar com um advogado.
 4. **Formalização**: vender assinatura exige CPF/CNPJ no meio de pagamento; MEI costuma bastar no começo (confirme com um contador).
