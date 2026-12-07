@@ -1,7 +1,7 @@
 // Guarda a "casca" do app para abrir rápido e funcionar sem internet.
 // Dados e IA sempre vão para a rede.
-const CACHE = 'gestor-v3';
-const SHELL = ['/', '/index.html', '/styles.css', '/app.js', '/manifest.webmanifest', '/icons/icon-192.png'];
+const CACHE = 'rumo-v4';
+const SHELL = ['/app', '/styles.css', '/app.js', '/manifest.webmanifest', '/icons/icon-192.png', '/brand/logo.svg'];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()));
 });
@@ -19,7 +19,7 @@ self.addEventListener('fetch', e => {
         if (text) await c.put('/share/text', new Response(text));
         const img = f.get('image'); if (img && img.size) await c.put('/share/image', new Response(img, { headers: { 'content-type': img.type } }));
       } catch (err) {}
-      return Response.redirect('/?share=1', 303);
+      return Response.redirect('/app?share=1', 303);
     })());
     return;
   }
@@ -29,6 +29,6 @@ self.addEventListener('fetch', e => {
     fetch(e.request).then(r => {
       if (r.ok) { const copy = r.clone(); caches.open(CACHE).then(c => c.put(e.request, copy)); }
       return r;
-    }).catch(() => caches.match(e.request).then(r => r || caches.match('/index.html')))
+    }).catch(() => caches.match(e.request).then(r => r || (url.pathname.startsWith('/app') ? caches.match('/app') : undefined)))
   );
 });

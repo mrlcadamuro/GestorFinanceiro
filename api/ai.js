@@ -2,11 +2,12 @@
 // O navegador manda a conversa; quando o Claude pede uma ferramenta, o app
 // executa no aparelho (onde estão os dados) e chama esta rota de novo.
 import Anthropic from '@anthropic-ai/sdk';
+import { billingOn, currentUser, getProfile, isPremium, aiLeft, countAI } from './_lib/account.js';
 
 const client = new Anthropic(); // lê ANTHROPIC_API_KEY do ambiente
 const MODEL = process.env.CLAUDE_MODEL || 'claude-opus-5-5';
 
-const SYSTEM = `Você é o assistente financeiro dentro do app pessoal "Gestor Financeiro".
+const SYSTEM = `Você é o assistente financeiro dentro do app de finanças pessoais "Rumo".
 Responda em português do Brasil, direto e curto (até 8 linhas), com valores em R$.
 Consulte os dados com as ferramentas antes de responder e nunca invente números.
 Para registrar um gasto, receita ou transferência, use propor_lancamento: você não salva sozinho, o usuário confere e confirma.
@@ -37,19 +38,11 @@ const TOOLS = [
     input_schema: { type: 'object', properties: {} } },
 ];
 
-async function currentUser(token) {
-  if (!token || !process.env.SUPABASE_URL) return null;
-  const r = await fetch(`${process.env.SUPABASE_URL}/auth/v1/user`, {
-    headers: { authorization: `Bearer ${token}`, apikey: process.env.SUPABASE_ANON_KEY },
-  });
-  return r.ok ? r.json() : null;
-}
-
 export default async function handler(req, res) {
   if (req.method !== 'POST') return res.status(405).json({ error: 'method' });
   if (!process.env.ANTHROPIC_API_KEY) return res.status(503).json({ error: 'ai_not_configured' });
 
-  const user = await currentUser((req.headers.authorization || '').replace(/^Bearer\s+/i, ''));
+  const user = await currentUser(req);
   if (!user) return res.status(401).json({ error: 'login' });
   const allowed = (process.env.ALLOWED_EMAILS || '').split(',').map(s => s.trim().toLowerCase()).filter(Boolean);
   if (allowed.length && !allowed.includes(String(user.email).toLowerCase())) return res.status(403).json({ error: 'forbidden' });
@@ -57,6 +50,22 @@ export default async function handler(req, res) {
   const { messages, context } = req.body || {};
   if (!Array.isArray(messages) || !messages.length || messages.length > 80 || JSON.stringify(messages).length > 4000000 /* fotos de comprovante vêm reduzidas no aparelho */) {
     return res.status(400).json({ error: 'bad_request' });
+  }
+
+  // Plano Grátis: algumas perguntas por mês. Só conta quando a pessoa escreve
+  // (as idas e voltas das ferramentas dentro da mesma pergunta não contam).
+  let profile = null, left = null;
+  if (billingOn()) {
+    try { profile = await getProfile(user.id); } catch (e) { profile = null; }
+    if (profile && !isPremium(profile, user)) {
+      const last = messages[messages.length - 1];
+      const fresh = last?.role === 'user' && !(Array.isArray(last.content) && last.content.some(b => b?.type === 'tool_result'));
+      left = aiLeft(profile);
+      if (fresh) {
+        if (left <= 0) return res.status(402).json({ error: 'upgrade', ai_left: 0 });
+        try { left = await countAI(profile); } catch (e) { /* não bloqueia por falha ao contar */ }
+      }
+    }
   }
 
   try {
@@ -73,7 +82,7 @@ export default async function handler(req, res) {
       betas: ['server-side-fallback-2026-07-01'],
       fallbacks: 'default',
     });
-    return res.status(200).json({ content: msg.content, stop_reason: msg.stop_reason });
+    return res.status(200).json({ content: msg.content, stop_reason: msg.stop_reason, ai_left: left });
   } catch (e) {
     if (e instanceof Anthropic.RateLimitError) return res.status(429).json({ error: 'rate_limited' });
     if (e instanceof Anthropic.BadRequestError) return res.status(400).json({ error: 'bad_request', detail: e.message });

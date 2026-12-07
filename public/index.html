@@ -2,23 +2,193 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Gestor Financeiro</title>
-<meta name="description" content="Controle pessoal de finanças: contas, cartões, gastos fixos e assistente com IA.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Rumo · Saiba de onde vem e para onde vai cada real</title>
+<meta name="description" content="App de finanças pessoais que mostra a origem e o destino de todo valor. Contas, cartões, gastos fixos e um assistente com IA que lança seus gastos por você. Grátis para começar.">
 <meta name="theme-color" content="#0b1f4b">
-<link rel="manifest" href="/manifest.webmanifest">
-<link rel="icon" href="/icons/icon-192.png">
+<meta property="og:title" content="Rumo · Seu dinheiro com origem e destino">
+<meta property="og:description" content="Contas, cartões, gastos fixos e um assistente com IA. Grátis para começar.">
+<meta property="og:type" content="website">
+<meta property="og:image" content="/icons/icon-512.png">
+<link rel="icon" href="/brand/logo.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
-<meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="Finanças">
+<link rel="manifest" href="/manifest.webmanifest">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@600;700;800&family=Red+Hat+Text:wght@400;500;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/styles.css">
+<link rel="stylesheet" href="/site.css">
 </head>
 <body>
-<div id="root"></div>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.118.0/dist/umd/supabase.js"></script>
-<script src="/app.js"></script>
+<a class="skip" href="#conteudo">Pular para o conteúdo</a>
+<header class="top">
+  <div class="wrap topin">
+    <a class="wm" href="/" aria-label="Rumo, início"><img src="/brand/logo.svg" alt="" width="34" height="34"><span>Rumo</span></a>
+    <nav class="links" aria-label="Seções">
+      <a href="#como-funciona">Como funciona</a>
+      <a href="#precos">Preços</a>
+      <a href="#duvidas">Dúvidas</a>
+    </nav>
+    <div class="topcta">
+      <a class="ghostlink" href="/app">Entrar</a>
+      <a class="cta sm" href="/app">Começar grátis</a>
+    </div>
+  </div>
+</header>
+
+<main id="conteudo">
+<section class="hero">
+  <div class="wrap herogrid">
+    <div class="herotxt">
+      <p class="eyebrow">Finanças pessoais, sem bagunça</p>
+      <h1>Saiba de onde vem e para onde vai <span class="u">cada real</span>.</h1>
+      <p class="lead">O Rumo organiza suas contas, cartões e gastos fixos mostrando a origem e o destino de todo valor. Diga “gastei 42 no almoço no cartão” e o lançamento aparece pronto para você conferir.</p>
+      <div class="ctas">
+        <a class="cta" href="/app">Começar grátis</a>
+        <a class="cta ghost" href="#como-funciona">Ver como funciona</a>
+      </div>
+      <ul class="trust">
+        <li>Grátis para começar</li>
+        <li>Sem pedir a senha do seu banco</li>
+        <li>No celular e no computador</li>
+      </ul>
+    </div>
+    <div class="heroimg">
+      <figure class="phone"><img src="/brand/shots/hero.webp" width="390" height="760" alt="Tela inicial do Rumo com o saldo nas contas, quanto entrou, saiu e sobrou no mês, e um gráfico dos últimos seis meses" fetchpriority="high"></figure>
+    </div>
+  </div>
+</section>
+
+<section class="pains wrap" aria-label="Para quem é">
+  <p>Feito para quem chega no fim do mês sem saber <b>para onde o dinheiro foi</b>, esquece conta fixa vencendo e já desistiu de planilha.</p>
+</section>
+
+<section id="como-funciona" class="feat wrap">
+  <div class="ftxt">
+    <p class="eyebrow">1 · Origem e destino</p>
+    <h2>Todo valor com caminho: de onde veio, por qual conta passou, para onde foi.</h2>
+    <p>Cada lançamento diz de qual conta ou cartão o dinheiro saiu e para quem foi. O <b>Caminho do dinheiro</b> desenha o seu mês inteiro em uma imagem, do salário até o mercado.</p>
+  </div>
+  <figure class="shot wide"><img src="/brand/shots/sankey.webp" width="1800" height="717" loading="lazy" alt="Gráfico Caminho do dinheiro: salário e renda extra entram na conta corrente, no cartão e na carteira e saem para moradia, compras, mercado, alimentação, transporte e lazer"></figure>
+</section>
+
+<section class="feat wrap flip">
+  <div class="ftxt">
+    <p class="eyebrow">2 · Gastos fixos sob controle</p>
+    <h2>Cadastre as contas fixas uma vez. O Rumo avisa o que vence e o que atrasou.</h2>
+    <p>Aluguel, luz, academia, assinaturas: aparecem todo mês sozinhos. Você toca em <b>Paguei</b> e pronto. Ele também mostra como o saldo vai fechar o mês com o que ainda falta pagar.</p>
+  </div>
+  <figure class="phone"><img src="/brand/shots/fixos.webp" width="390" height="760" loading="lazy" alt="Tela de gastos fixos com a situação de cada conta no mês: paga, pendente ou atrasada"></figure>
+</section>
+
+<section class="feat wrap">
+  <div class="ftxt">
+    <p class="eyebrow">3 · Lançar conversando</p>
+    <h2>Escreva, fale ou mande a foto do comprovante. A IA lança para você.</h2>
+    <p>O assistente entende “paguei 180 de luz no Pix ontem” ou o print de um Pix e prepara o lançamento com conta, categoria e data. Nada é salvo sem você conferir. Também responde “onde posso economizar?” olhando os seus números.</p>
+  </div>
+  <figure class="chatdemo" aria-label="Exemplo de conversa com o assistente">
+    <div class="b u">gastei 42,90 no almoço no cartão</div>
+    <div class="b a">
+      Preparei o lançamento para você conferir:
+      <div class="draft"><b>Despesa: Almoço</b> <span class="num">R$ 42,90</span><span class="route">Cartão de crédito › Alimentação · hoje</span><span class="fakebtn">Revisar e salvar</span></div>
+    </div>
+    <div class="b u">quanto ainda posso gastar esse mês?</div>
+    <div class="b a">Depois dos fixos que faltam, sobram <b>R$ 2.199</b> até o dia 31, cerca de <b>R$ 88 por dia</b>. Mercado já está 12% acima do seu orçamento.</div>
+    <figcaption>Exemplo ilustrativo</figcaption>
+  </figure>
+</section>
+
+<section class="more wrap" aria-labelledby="mais">
+  <h2 id="mais">E tudo o que você espera de um bom app de finanças</h2>
+  <ul class="grid">
+    <li><b>Cartões com fatura e limite</b><span>Veja a fatura aberta e quanto do limite as parcelas já comprometeram.</span></li>
+    <li><b>Compras parceladas</b><span>Lance o total, escolha em quantas vezes, e cada parcela vai para o seu mês.</span></li>
+    <li><b>Orçamento por categoria</b><span>Defina quanto quer gastar em cada coisa e receba aviso quando passar.</span></li>
+    <li><b>Metas de economia</b><span>Reserva de emergência, viagem, carro: quanto guardar por mês para chegar lá.</span></li>
+    <li><b>Importar extrato</b><span>Traga o extrato ou a fatura em OFX ou CSV, com categoria sugerida e sem duplicar.</span></li>
+    <li><b>Conferir com o banco</b><span>Digite o saldo que o banco mostra. Se não bater, o Rumo ajuda a achar a diferença.</span></li>
+    <li><b>Sua semana</b><span>Quanto gastou em 7 dias e quanto ainda pode gastar por dia até o fim do mês.</span></li>
+    <li><b>Relatório e planilha</b><span>Exporte o mês ou o ano em PDF ou para o Excel e Google Planilhas.</span></li>
+    <li><b>Privacidade</b><span>Esconda os valores com um toque e abra o app com digital ou rosto.</span></li>
+  </ul>
+</section>
+
+<section class="safe" aria-labelledby="seguro">
+  <div class="wrap safein">
+    <h2 id="seguro">Seu banco fica fora disso.</h2>
+    <div class="safegrid">
+      <p><b>Não pedimos senha de banco.</b> Você lança, fala, fotografa ou importa o extrato. Nada é puxado da sua conta sem você saber.</p>
+      <p><b>Seus dados são seus.</b> Só você vê o que lança. Exporte tudo quando quiser e apague a conta quando quiser.</p>
+      <p><b>Em qualquer aparelho.</b> Instale no celular como um app, direto do navegador, e continue no computador de onde parou.</p>
+    </div>
+  </div>
+</section>
+
+<!-- PREÇOS: mantenha iguais aos de PRICE em public/app.js e aos cadastrados no meio de pagamento. -->
+<section id="precos" class="pricing wrap" aria-labelledby="precos-t">
+  <h2 id="precos-t">Comece grátis. Assine quando a IA fizer falta.</h2>
+  <p class="sub">Sem cartão para começar. Cancele o Premium quando quiser e continue no Grátis com todos os seus dados.</p>
+  <div class="plans">
+    <div class="plan">
+      <h3>Grátis</h3>
+      <p class="pp"><b>R$ 0</b></p>
+      <p class="pd">Para organizar o dia a dia.</p>
+      <ul class="checks">
+        <li>Contas, cartões e dinheiro, sem limite</li>
+        <li>Origem e destino em todo lançamento</li>
+        <li>Gastos fixos com aviso de vencimento</li>
+        <li>Orçamento por categoria e Caminho do dinheiro</li>
+        <li>Compras parceladas e conferir saldo</li>
+        <li>5 perguntas por mês ao assistente com IA</li>
+      </ul>
+      <a class="cta ghost full" href="/app">Começar grátis</a>
+    </div>
+    <div class="plan prem">
+      <p class="badge">Mais completo</p>
+      <h3>Premium</h3>
+      <p class="pp"><b>R$ 14,90</b><small>/mês</small></p>
+      <p class="pd">ou <b>R$ 119,00 por ano</b> (sai R$ 9,92 por mês)</p>
+      <ul class="checks">
+        <li>Tudo do Grátis</li>
+        <li>Assistente com IA sem limite</li>
+        <li>Lançar falando, pela foto do comprovante ou colando o aviso do banco</li>
+        <li>Resumo semanal com conselho</li>
+        <li>Importar extrato e fatura (OFX e CSV)</li>
+        <li>Metas de economia</li>
+        <li>Relatório em PDF e planilha</li>
+      </ul>
+      <a class="cta full" href="/app">Começar e assinar depois</a>
+      <p class="pay">Pix ou cartão de crédito</p>
+    </div>
+  </div>
+</section>
+
+<section id="duvidas" class="faq wrap" aria-labelledby="faq-t">
+  <h2 id="faq-t">Dúvidas</h2>
+  <details><summary>Preciso conectar minha conta do banco?</summary><p>Não. O Rumo não pede senha de banco. Você lança à mão, falando, pela foto do comprovante ou importando o extrato que baixa no app do banco.</p></details>
+  <details><summary>Funciona no iPhone e no Android?</summary><p>Sim. Abra o site no celular e instale: no Android, toque em “Instalar app”; no iPhone, use Compartilhar › Adicionar à Tela de Início. Ele abre como um app, com ícone próprio.</p></details>
+  <details><summary>Quem vê os meus dados?</summary><p>Só você. Cada conta enxerga apenas os próprios lançamentos. O assistente com IA lê os seus números só para responder o que você perguntou.</p></details>
+  <details><summary>Posso cancelar o Premium?</summary><p>Quando quiser, sem multa. Você volta para o plano Grátis e mantém tudo o que lançou.</p></details>
+  <details><summary>Consigo levar meus dados para outro lugar?</summary><p>Sim. Exporte uma planilha (CSV) ou um relatório em PDF a qualquer momento, ou copie um backup completo.</p></details>
+  <details><summary>Já uso outro app ou planilha. Dá para trazer o histórico?</summary><p>Dá para importar extratos e faturas em OFX ou CSV, que quase todo banco e app de finanças oferece.</p></details>
+</section>
+
+<section class="final">
+  <div class="wrap finalin">
+    <img src="/brand/logo.svg" alt="" width="56" height="56">
+    <h2>Em dois minutos seu mês começa a fazer sentido.</h2>
+    <p>Cadastre seus bancos, cartões e contas fixas em três passos.</p>
+    <a class="cta" href="/app">Começar grátis</a>
+  </div>
+</section>
+</main>
+
+<footer class="foot">
+  <div class="wrap footin">
+    <a class="wm" href="/"><img src="/brand/logo.svg" alt="" width="26" height="26"><span>Rumo</span></a>
+    <nav aria-label="Legal"><a href="/termos">Termos de uso</a><a href="/privacidade">Privacidade</a><a href="mailto:contato@SEU-DOMINIO.com.br">Contato</a></nav>
+    <p class="small">© <span id="ano">2026</span> Rumo. O Rumo não é um banco e não movimenta dinheiro.</p>
+  </div>
+</footer>
+<script>document.getElementById('ano').textContent=new Date().getFullYear()</script>
 </body>
 </html>
