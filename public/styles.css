@@ -212,3 +212,15 @@ main{padding-bottom:60px}
 .chatin{bottom:0}
 .toast{bottom:40px}
 }
+/* assessor: rascunho, comprovante e faturas */
+.kvs{display:grid;grid-template-columns:repeat(auto-fit,minmax(8.5em,1fr));gap:6px 12px;margin:8px 0 4px}
+.kv{display:grid;gap:1px}.kv span{font-size:12px;color:var(--muted)}.kv b{font-weight:600}.kv b.warn{color:var(--warn,#b45309)}
+.draft.ok{border:1px solid var(--in);background:color-mix(in srgb,var(--in) 7%,var(--panel))}
+.okh{display:flex;align-items:center;gap:8px;margin-bottom:6px;color:var(--in)}.okh svg{width:18px;height:18px}
+.okh .sync{margin-left:auto;font-size:12px;color:var(--muted);font-weight:500}.okh .sync.on::before{content:"● ";color:var(--in)}
+.draft .acts{margin-top:10px}
+.chatin .askic.ink{background:var(--soft);border:0;border-radius:10px;padding:0 10px;display:grid;place-items:center;color:var(--ink);cursor:pointer}.chatin .askic svg{width:20px;height:20px}
+details.inv{border-top:1px solid var(--line);padding:10px 0}details.inv summary{display:flex;justify-content:space-between;gap:12px;cursor:pointer;list-style:none}details.inv summary::-webkit-details-marker{display:none}
+details.inv .row{grid-template-columns:3.5em 1fr auto}
+.code{font:700 26px/1.2 ui-monospace,monospace;letter-spacing:.06em;background:var(--soft);border-radius:12px;padding:14px;text-align:center;margin:10px 0}
+.draft .route{white-space:normal}

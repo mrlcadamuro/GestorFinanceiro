@@ -3,10 +3,14 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build:claude": "node scripts/build-claude.mjs"
+    "build:claude": "node scripts/build-claude.mjs",
+    "test": "node --test test/*.test.js"
   },
   "dependencies": {
-    "@anthropic-ai/sdk": "^1.14.0"
+    "@anthropic-ai/sdk": "^1.14.0",
+    "@vercel/functions": "^3.1.0"
   },
-  "engines": { "node": ">=20" }
+  "engines": {
+    "node": ">=20"
+  }
 }

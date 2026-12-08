@@ -36,3 +36,23 @@ create policy "dono le o proprio plano" on public.profiles
 
 -- Evita contar duas vezes o mesmo pagamento avisado pelo Mercado Pago.
 alter table public.profiles add column if not exists last_payment_id text;
+
+-- Assessor no WhatsApp: qual número é de qual conta, e o estado da conversa (rascunho esperando confirmação).
+-- Só o servidor lê e grava (chave service_role); por isso não há regra de acesso para o navegador.
+create table if not exists public.wa_users (
+  phone text primary key,                       -- número no formato da Meta, ex.: 5511999998888
+  user_id uuid not null unique references auth.users (id) on delete cascade,
+  state jsonb not null default '{}'::jsonb,     -- rascunhos na fila, último lançamento (para desfazer)
+  last_in timestamptz,                          -- última mensagem da pessoa (janela de 24h da Meta)
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+alter table public.wa_users enable row level security;
+
+-- Códigos de 6 dígitos para conectar o número (valem 15 minutos).
+create table if not exists public.wa_codes (
+  code text primary key,
+  user_id uuid not null references auth.users (id) on delete cascade,
+  expires_at timestamptz not null
+);
+alter table public.wa_codes enable row level security;

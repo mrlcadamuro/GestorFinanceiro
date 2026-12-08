@@ -19,7 +19,10 @@ App de finanças pessoais, em português, que funciona como site e pode ser inst
 - **Sua semana**: quanto gastou em 7 dias, quanto ainda pode gastar até o fim do mês (por dia) e um resumo curto da IA
 - **Começo guiado**: bancos, cartões e fixos em 3 passos
 - **Privacidade**: esconder valores com um toque e desbloqueio por digital ou rosto no site instalado
-- **Assistente com IA (Claude)**: escreva "gastei 42,90 no almoço no cartão" e o lançamento vem pronto para você conferir
+- **Assessor que não erra a conta** (aba Assessor e WhatsApp): escreva "gastei 42,90 no almoço no cartão" e ele mostra o rascunho. Só grava quando você confirma, relê o que gravou e mostra o comprovante com o saldo ou a fatura como ficaram, com Desfazer. Corrige por texto ("foi 52", "no Inter", "ontem", "em 3x"). A frase é entendida no próprio aparelho, sem IA; a IA (Claude) entra para perguntas abertas e fotos
+- **Fatura do cartão por ciclo**: cada cartão tem dia de fechamento e de vencimento; compra a partir do fechamento vai para a fatura seguinte. Faturas aberta, fechada, paga, atrasada e próximas, com as compras de cada uma, e "Pagar" sempre na fatura certa
+- **Respostas na hora, sem IA**: "qual a fatura?", "o que vence?", "quanto gastei com mercado?", "como fecha o mês?"
+- **WhatsApp**: o mesmo assessor no WhatsApp, com lembretes diários de contas e de fatura que fecha. Configuração em [`docs/whatsapp.md`](docs/whatsapp.md)
 
 ## Como está organizado
 
@@ -27,11 +30,13 @@ App de finanças pessoais, em português, que funciona como site e pode ser inst
 |---|---|
 | `public/index.html`, `site.css` | Página de vendas. Preços ficam aqui e em `PRICE` no `app.js`. |
 | `public/termos.html`, `privacidade.html` | Modelos de Termos de uso e Política de privacidade (preencha os campos entre colchetes). |
+| `public/core.js` | O núcleo das contas: saldos, faturas por ciclo, fixos, avisos, leitura de frases e as ferramentas da IA. O mesmo arquivo roda no app, na IA e no WhatsApp, então os três fazem a mesma conta. Testes em `test/`. |
 | `public/app/`, `app.js`, `styles.css` | O app em si (mais ícones, manifest e service worker). Não precisa de build. |
 | `api/me.js` | Diz ao app o plano da pessoa (Grátis ou Premium) e quantas perguntas à IA ainda restam. |
 | `api/checkout.js`, `api/mp-webhook.js`, `api/cancel.js` | Cobrança pelo Mercado Pago: abre o pagamento, recebe o aviso de pago e cancela a renovação. |
 | `api/config.js` | Entrega ao navegador o endereço do Supabase e a chave pública dele. |
 | `api/ai.js` | Conversa com o Claude. A chave da API fica só no servidor, só usuários logados usam, e no plano Grátis há um limite de perguntas por mês. |
+| `api/wa-webhook.js`, `api/wa-link.js`, `api/wa-reminders.js`, `api/_lib/assessor-wa.js` | Assessor no WhatsApp: recebe mensagens, conecta o número à conta e manda lembretes. Veja `docs/whatsapp.md`. |
 | `supabase/schema.sql` | Tabelas dos dados de cada pessoa e dos planos, com regra para cada um ver só o que é seu. |
 | `scripts/build-claude.mjs` | Gera a versão de arquivo único que roda dentro do Claude. |
 
@@ -77,7 +82,7 @@ Sem `SUPABASE_SERVICE_ROLE_KEY`, o site funciona como uso pessoal: tudo liberado
 Na versão do Claude, vá em **Contas > Copiar backup**. No site, já logado, vá em **Contas > Restaurar backup** e cole.
 
 ## Desenvolvimento
-Os arquivos de `public/` são servidos como estão. Para testar as rotas `api/` localmente, use `npx vercel dev`.
+Os arquivos de `public/` são servidos como estão. `npm test` roda os testes das contas, das faturas e da conversa do WhatsApp (sem rede). Para testar as rotas `api/` localmente, use `npx vercel dev`.
 Para atualizar a versão do Claude: `npm run build:claude` gera `dist/claude.html`.
 
 ## Cobrança (Mercado Pago)
