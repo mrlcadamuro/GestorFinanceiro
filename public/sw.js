@@ -1,7 +1,7 @@
 // Guarda a "casca" do app para abrir rápido e funcionar sem internet.
 // Dados e IA sempre vão para a rede.
-const CACHE = 'rumo-v4';
-const SHELL = ['/app', '/styles.css', '/app.js', '/manifest.webmanifest', '/icons/icon-192.png', '/brand/logo.svg'];
+const CACHE = 'rumo-v5';
+const SHELL = ['/app', '/styles.css', '/core.js', '/app.js', '/manifest.webmanifest', '/icons/icon-192.png', '/brand/logo.svg'];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()));
 });
