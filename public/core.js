@@ -226,7 +226,7 @@ function parseOne(S, raw, today) {
     let h = wantCard ? pickBy(hits, 'cartao') : wantDeb || wantCash ? pickBy(hits, 'conta') : hits[0];
     if (!h && hits.length) h = hits[0];
     if (h) return h.a;
-    const a = defaultAccount(S, wantCard ? 'cartao' : wantCash ? 'carteira' : 'conta'); if (a) guessed.push('conta'); return a;
+    const a = defaultAccount(S, wantCard ? 'cartao' : wantCash ? 'carteira' : 'conta'); if (a && !wantCard && !wantCash) guessed.push('conta'); return a;
   };
   if (type === 'despesa') from = chooseOwn()?.id || '';
   else if (type === 'receita') to = (pickBy(hits, 'conta')?.a || (hits[0]?.a?.type !== 'cartao' && hits[0]?.a) || (() => { const a = defaultAccount(S, wantCash ? 'carteira' : 'conta'); if (a) guessed.push('conta'); return a })())?.id || '';
@@ -259,6 +259,11 @@ function parseOne(S, raw, today) {
   const c = type === 'transferencia' ? '' : guessCat(S, desc + ' ' + n, type);
   const d = { type, amount: r2(amount), desc, cat: c, from, to, payee: '', date, paid: true, parcelas: type === 'despesa' ? parcelas : 1 };
   if (type === 'transferencia' && /fatura/.test(n) && to) { const v = invoiceToPay(S, to, today); if (v) d.inv = v.key }
+  // é um fixo cadastrado ("paguei o aluguel")? liga ao fixo do mês, para ele sair de "a pagar"
+  if (type !== 'transferencia') {
+    const r = S.recurring.find(r => r.active && r.type === type && norm(r.desc).length >= 3 && (norm(desc).includes(norm(r.desc)) || norm(r.desc).includes(norm(desc))) && recStatus(S, r, ym(date), today)?.st !== 'pago');
+    if (r) { d.rec = r.id; if (r.cat) d.cat = r.cat; if (guessed.includes('conta')) { if (type === 'despesa' && r.from) d.from = r.from; if (type === 'receita' && r.to) d.to = r.to; guessed.splice(guessed.indexOf('conta'), 1) } }
+  }
   d.guessed = guessed;
   d.missing = [];
   if (type !== 'receita' && !d.from) d.missing.push('de qual conta saiu');
@@ -272,7 +277,7 @@ function parseText(S, text, today) {
   for (const p of parts) {
     let src = p;
     // "e 50 no mercado" herda o verbo e a conta da frase anterior quando não diz outro
-    if (last && !RX_VERB.test(norm(p))) src = (last.type === 'receita' ? 'recebi ' : 'gastei ') + p + (findAccounts(S, norm(p)).length || HINT_CARD.test(norm(p)) ? '' : ' ' + (acct(S, last.from || last.to)?.name || ''));
+    if (last && !RX_VERB.test(norm(p))) src = (last.type === 'receita' ? 'recebi ' : 'gastei ') + p + (findAccounts(S, norm(p)).length || HINT_CARD.test(norm(p)) || HINT_CASH.test(norm(p)) || HINT_DEB.test(norm(p)) ? '' : ' ' + (acct(S, last.from || last.to)?.name || ''));
     const d = parseOne(S, src, today);
     if (d) { out.push(d); last = d } else if (!out.length) return [];
   }
@@ -332,6 +337,7 @@ function receipt(S, txs, today) {
   lines.push(`${route(S, t)} · ${brDate(t.date)}${t.date > today ? ' (agendado)' : ''}`);
   if (t.inst) lines.push(`${t.inst.of}x de ${fmt(txs[txs.length - 1].amount)}${txs[0].amount !== txs[txs.length - 1].amount ? ` (a 1ª de ${fmt(t.amount)})` : ''}`);
   if (t.cat) lines.push(`Categoria: ${cat(S, t.cat)?.name || '—'}`);
+  if (t.rec) { const r = S.recurring.find(r => r.id === t.rec); if (r) lines.push(`Fixo ${r.desc} de ${mesNome(ym(t.date))}: pago ✓`) }
   const show = id => {
     const a = acct(S, id); if (!a) return;
     if (a.type === 'cartao') {

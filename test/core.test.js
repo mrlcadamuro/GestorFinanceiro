@@ -104,3 +104,9 @@ test('ferramentas da IA', () => {
   const drafts = []; C.runTool(S, T, 'propor_lancamento', { type: 'despesa', amount: 10, from: 'Nubank', desc: 'pão' }, drafts);
   assert.equal(drafts[0].from, 'nu');
 });
+test('pagar um fixo pela frase liga ao fixo do mês', () => {
+  const S = base(); S.recurring.push({ id: 'al', desc: 'Aluguel', type: 'despesa', amount: 1500, from: 'nu', cat: 'c4', day: 9, active: true });
+  const [d] = C.parseText(S, 'paguei 1500 de aluguel', T); assert.equal(d.rec, 'al'); assert.equal(d.cat, 'c4');
+  S.tx.push(...C.draftToTx(S, d, uid)); assert.equal(C.recStatus(S, S.recurring[0], '2026-12', T).st, 'pago');
+  const L = C.parseText(S, 'gastei 20 de aluguel e 23,50 de uber em dinheiro', T); assert.equal(L[1].from, 'ct');
+});
